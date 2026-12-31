@@ -99,7 +99,7 @@ test('`just policy` runs the privacy repo\'s tools/send.sh; the logic lives ther
 
 // Not proof that the policy is right: a stop, so nobody changes what is sent without reading the policy against it.
 test('the usage events are the ones last checked against the policy', () => {
-  const CHECKED = '7812be4a16ee';
+  const CHECKED = '84ab01e9d407';
   const now = createHash('sha256').update(JSON.stringify(EVENTS)).digest('hex').slice(0, 12);
   assert.equal(now, CHECKED, `EVENTS (web/events.js) changed. Check docs/privacy-policy.md against it, follow AGENTS.md "Privacy", then set CHECKED to '${now}'`);
 });
