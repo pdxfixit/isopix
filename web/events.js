@@ -15,13 +15,14 @@
 // send.
 //
 // Never recorded: coordinates, the drawing, any name or text typed, colors
-// chosen, an error's message. A detail is a number, a boolean or one of the
+// chosen, an error's message, the User-Agent or a version in it. A detail is a number, a boolean or one of the
 // app's own words (`WORD`); anything else is dropped.
 //
 // The pure parts are exported for tests. Nothing touches the page until
 // initEvents runs.
 
 import { createEvents } from './events-client.js';
+import { parseAgent } from './agent.js';
 
 export const APP = 'isopix';
 export const HOST = 'isopix.app';
@@ -61,6 +62,13 @@ export function errorAt(name, file, line) {
   return `${kind} ${base || '?'}:${Number.isSafeInteger(line) && line >= 0 ? line : 0}`;
 }
 
+// The names of the system and the browser (agent.js), never their versions. An
+// iPad asking for the desktop site says it is a Mac; its touch screen gives it away.
+export function agentOf(nav = {}) {
+  const { os, browser } = parseAgent(nav.userAgent, (nav.maxTouchPoints ?? 0) > 1);
+  return { os, browser: browser.toLowerCase() };
+}
+
 // The drawing's size as a bucket, so a count of cells is never sent.
 export const CELLS = ['0', '1-99', '100-999', '1k-10k', '10k+'];
 export const cellsBucket = (n) => (n <= 0 ? '0' : n < 100 ? '1-99' : n < 1000 ? '100-999' : n < 10000 ? '1k-10k' : '10k+');
@@ -68,7 +76,7 @@ export const cellsBucket = (n) => (n <= 0 ? '0' : n < 100 ? '1-99' : n < 1000 ? 
 // The events Isopix sends and the keys each may carry: Isopix's rows of the
 // shared list (pdxfixit/telemetry events.toml). Anything else is dropped.
 export const EVENTS = {
-  'app.open': ['first_run', 'vw', 'vh', 'density', 'font_scale', 'dark', 'reduced_motion', 'lang', 'input', 'pwa'],
+  'app.open': ['first_run', 'vw', 'vh', 'density', 'font_scale', 'dark', 'reduced_motion', 'lang', 'os', 'input', 'pwa', 'browser'],
   'app.foreground': ['away_ms'],
   'app.background': ['shown_ms'],
   'app.close': ['shown_ms'],
@@ -345,6 +353,7 @@ export function initEvents({ enabled, keyAction = () => null, now = Date.now, st
     lang: String(navigator.language || '').toLowerCase().split('-')[0],
     input: lastPointer,
     pwa: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true,
+    ...agentOf(navigator),
   });
 
   addEventListener('pageshow', (e) => { if (e.persisted) { closed = false; shownAt = now(); t.track('app.foreground', { away_ms: hiddenAt ? now() - hiddenAt : 0 }); } });

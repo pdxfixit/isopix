@@ -32,7 +32,8 @@ year); nothing writes new ones.
 The drawing, its name, file names, anything typed (key presses inside a text
 field are not recorded, since they would spell part of a name, and nothing
 typed into Feedback is ever an event), colors chosen,
-the symmetry center, coordinates, the IP address, the city, the User-Agent, or
+the symmetry center, coordinates, the IP address, the city, the User-Agent
+(only the names of the browser and system read from it, never a version), or
 an error's message. `cleanDetails` in `web/events.js` drops any key an event
 may not carry and any value that is not a number, a boolean or one of the app's
 own words.
@@ -109,7 +110,7 @@ with nothing saved, a first visit, it is on.
 
 | Event | Where it is caught | Details |
 |---|---|---|
-| `app.open` | page load | viewport, density, font scale, dark, reduced motion, language, main input, installed, first run |
+| `app.open` | page load | viewport, density, font scale, dark, reduced motion, language, main input, installed, first run, `os` (`iOS`, `Android`, `ChromeOS`, `Windows`, `macOS`, `Linux`, `Other`) and `browser` (`edge`, `samsung`, `opera`, `firefox`, `chrome`, `safari`, `other`): names only, by Noodle Pads' rules (`web/agent.js`), never a version |
 | `app.foreground`, `app.background`, `app.close` | `visibilitychange`, `pagehide` | time away or shown |
 | `screen.view` | a sheet opens or the last one closes (watching each `<dialog>`'s `open`) | `from` |
 | `dialog.open`, `dialog.close` | the welcome card, the brush popover (`brush`, `line`, `marquee`), the grid rail on phones (`levels`) | `answer` (`picked`, `dismissed`, `closed`, the card's return value), `ms` |
