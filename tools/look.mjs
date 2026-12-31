@@ -81,6 +81,11 @@ const VIEWS = {
     if (got.some((g) => g.startsWith('control.use') && /"group":"keys"/.test(g) && /"control":"(tool-eraser|tool-line|tool-fill)"/.test(g))) throw new Error('typing a name recorded a shortcut: ' + JSON.stringify(got));
     if (!document.querySelector('#opt-usage').checked) throw new Error('Share play data should start on');
     if (got.some((g) => /"x"|"y"|clientX/.test(g))) throw new Error('a coordinate was recorded');
+    // An error: its kind, class and place, never its message (synthetic events, so the console stays clean).
+    dispatchEvent(new ErrorEvent('error', { error: new TypeError('secret'), message: 'secret', filename: location.origin + '/app.js', lineno: 7 }));
+    dispatchEvent(new PromiseRejectionEvent('unhandledrejection', { promise: Promise.resolve(), reason: new RangeError('secret') }));
+    const errs = JSON.stringify(recs().filter((r) => r.event === 'error').map((r) => r.details));
+    if (errs !== '[{"kind":"error","type":"TypeError","where":"app.js:7","fatal":false},{"kind":"promise","type":"RangeError","where":"unknown:0","fatal":false}]') throw new Error('error events: ' + errs);
     if (recs().some((r, i, a) => r.seq !== a[0].seq + i || r.app !== 'isopix' || r.platform !== 'web' || !r.session || !r.player || !r.screen)) throw new Error('records out of order or missing columns');
     ${q('#settings-open')} document.querySelector('#opt-usage').click();
     const stored = () => Object.keys(localStorage).filter((k) => k.startsWith('events:isopix:'));
