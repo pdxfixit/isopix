@@ -91,7 +91,7 @@ test('every other path goes to the static files', async () => {
   assert.equal(await res.text(), 'ok');
 });
 
-// POST /api/events/v2, and /api/events from releases that did not ask first: the shared route (worker/events-worker.js, vendored from flarepress) into R2.
+// POST /api/events/v2: the shared route (worker/events-worker.js, vendored from flarepress) into R2.
 const eventsPost = (body, headers = {}, q = '', path = E.ENDPOINT) => new Request(`https://isopix.app${path}${q}`, {
   method: 'POST', body, headers: { Origin: ORIGIN, 'Content-Type': 'text/plain;charset=UTF-8', 'User-Agent': 'Mozilla/5.0 Mobile Safari', ...headers },
 });
@@ -101,7 +101,7 @@ function fakeBucket() {
   return { puts, put: async (key, body) => { puts.push({ key, body: new TextDecoder().decode(body) }); } };
 }
 
-test('/api/events stores a batch in the EVENTS bucket as it came', async () => {
+test('/api/events/v2 stores a batch in the EVENTS bucket as it came', async () => {
   const EVENTS = fakeBucket();
   const line = '{"app":"isopix","event":"app.open"}\n';
   const res = await worker.fetch(eventsPost(line, { 'X-Batch': BATCH }), { EVENTS, ASSETS: { fetch: () => assert.fail('to assets') } }, null);
@@ -109,13 +109,17 @@ test('/api/events stores a batch in the EVENTS bucket as it came', async () => {
   assert.match(EVENTS.puts[0].key, new RegExp(`^v1/\\d{4}-\\d{2}-\\d{2}/${BATCH}\\.jsonl$`));
   assert.equal(EVENTS.puts[0].body, line);
   assert.equal(E.ENDPOINT, '/api/events/v2');
-  assert.equal((await worker.fetch(eventsPost(line, { 'X-Batch': BATCH }, '', '/api/events'), { EVENTS }, null)).status, 204);
-  assert.equal(EVENTS.puts.length, 2, 'releases from before the question, until they have updated');
   // A beacon carries the batch id in the query.
   assert.equal((await worker.fetch(eventsPost(line, {}, `?batch=${BATCH}`), { EVENTS }, null)).status, 204);
 });
 
-test('/api/events turns away other origins, and keeps nothing from the deploy\'s headless checks', async () => {
+test('/api/events, where releases that did not ask first send, answers 2xx so they delete what they hold, and stores nothing', async () => {
+  const EVENTS = fakeBucket();
+  for (const q of ['', `?batch=${BATCH}`]) assert.equal((await worker.fetch(eventsPost('x\n', { 'X-Batch': BATCH }, q, '/api/events'), { EVENTS, ASSETS: { fetch: () => assert.fail('to assets') } }, null)).status, 204);
+  assert.equal(EVENTS.puts.length, 0);
+});
+
+test('/api/events/v2 turns away other origins, and keeps nothing from the deploy\'s headless checks', async () => {
   const EVENTS = fakeBucket();
   assert.equal((await worker.fetch(eventsPost('x\n', { 'X-Batch': BATCH, Origin: 'https://evil.example' }), { EVENTS }, null)).status, 403);
   assert.equal((await worker.fetch(eventsPost('x\n', { 'X-Batch': BATCH, 'User-Agent': 'Mozilla/5.0 HeadlessChrome/140' }), { EVENTS }, null)).status, 204);

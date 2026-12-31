@@ -58,7 +58,8 @@ in every app):
   switch, `usage` in `isopix-settings`, counts only when off, as a no. What
   those releases queued (`events:isopix:…`) is deleted at every start; this
   release keeps its own under `asked:events:isopix:…`. They send to
-  `POST /api/events`, these to `POST /api/events/v2`.
+  `POST /api/events`, which answers 204 and stores nothing, so they delete what
+  they hold; these send to `POST /api/events/v2`.
 
 `just look share-ask share-sum share-yes share-no share-first events` checks it
 in a real page.

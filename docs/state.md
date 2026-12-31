@@ -77,7 +77,7 @@ Isopix 1.0: a public repo (`github.com/pdxfixit/isopix`, MIT) whose history star
 
 **Cell layer cache**: the cells are drawn to an offscreen bitmap a little larger than the screen (`web/layer.js` decides blit, patch or full redraw; tests in `test/layer.test.mjs`). Panning moves the bitmap, painting redraws only the changed area (the model records changed keys), and zoom redraws at the new scale.
 
-**Asking before play data** (2026-12-31): off until a grown-up says yes, once per browser, through the sum (`web/ui/share.js`, `web/storage.js` `SHARE_KEY`, `web/events.js`; [telemetry.md](telemetry.md#asking-first)). It sends to `POST /api/events/v2`; `POST /api/events` still stores what releases to 1.2.221 send. Not tried on a real phone.
+**Asking before play data** (2026-12-31): off until a grown-up says yes, once per browser, through the sum (`web/ui/share.js`, `web/storage.js` `SHARE_KEY`, `web/events.js`; [telemetry.md](telemetry.md#asking-first)). It sends to `POST /api/events/v2`; `POST /api/events`, where releases to 1.2.221 send, answers 204 and stores nothing. Not tried on a real phone.
 
 **Welcome card** (2026-10-15): once, on a first visit over an empty drawing, a card with a picture of a cube, three lines on how to touch the app, **Show me around** (starts the Basics lesson) and Start drawing; Show the welcome again, at the bottom of Settings (`web/welcome.js`, `test/welcome.test.mjs`, `just look welcome welcome-first`). Its old tappable cube is gone: it shaded six single triangles, which the Triangle brush never does.
 
