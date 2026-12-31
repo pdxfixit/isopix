@@ -158,3 +158,13 @@ test('the vendored flarepress copies are unedited (their body matches the sha256
     assert.equal(createHash('sha256').update(body).digest('hex'), want, `${f} was edited here: change it in flarepress and run just events-vendor`);
   }
 });
+
+// docs/telemetry.md said 60 s after the shared client moved to 5 minutes (2026-12-31).
+test('docs/telemetry.md gives the send interval the shared client uses', () => {
+  const read = (f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
+  const ms = Number(read('../web/events-client.js').match(/opts\.interval \?\? (\d+);/)?.[1]);
+  assert.ok(ms > 0, 'no default interval found in web/events-client.js');
+  const said = read('../docs/telemetry.md').match(/`POST \/api\/events` every (\d+) (s|minutes?)\s/);
+  assert.ok(said, 'docs/telemetry.md does not say how often events are sent');
+  assert.equal(Number(said[1]) * (said[2] === 's' ? 1000 : 60000), ms);
+});

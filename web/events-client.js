@@ -1,6 +1,6 @@
 // Vendored from pdxfixit/flarepress events/events-client.js. Do not edit it here.
 // Update or check it from a flarepress checkout: just events-vendor --client <this folder> [--check]
-// sha256 of the original: 280bad055ac5961e58203c1ced4904ef2f025be1819824043b0849494d45ba7c
+// sha256 of the original: 7dc125050e83de35d8071e04d21e49138a1f390b7cb7bee823209f640559b1b8
 // flarepress events: the browser side of the shared telemetry wire format. An ES module, no build step, no packages.
 //
 //   import { init, track } from "./events-client.js";
@@ -18,7 +18,7 @@
 //
 // Records queue in memory and in localStorage (one entry per page load, `events:<app>:<session>`). They are sent as
 // one JSON line each, in batches of at most 64 KB, to POST /api/events (text/plain, X-Batch: a random UUID):
-//   - every 60 s while the page is shown (fetch);
+//   - every 5 minutes while the page is shown (fetch; the `interval` option);
 //   - when the page is hidden, and on pagehide (navigator.sendBeacon, which cannot set headers: the batch id goes in
 //     the query, ?batch=<uuid>, and the Worker reads either).
 // A batch is dropped only after a 2xx. Until then it is kept and sent again with the same id, so the Worker overwrites
@@ -47,6 +47,32 @@ function bytes(s) {
   return new TextEncoder().encode(s).byteLength;
 }
 
+// A random (version 4) UUID. crypto.randomUUID exists only in secure contexts (https, localhost), so a page over
+// plain http falls back to crypto.getRandomValues, and with no crypto at all to Math.random: these ids only need to
+// be unique, not secret.
+export function uuidV4(c = globalThis.crypto) {
+  try {
+    if (c && typeof c.randomUUID === "function") return c.randomUUID();
+  } catch {
+    // fall through
+  }
+  const b = new Uint8Array(16);
+  let filled = false;
+  try {
+    if (c && typeof c.getRandomValues === "function") {
+      c.getRandomValues(b);
+      filled = true;
+    }
+  } catch {
+    filled = false;
+  }
+  if (!filled) for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
 function defaults() {
   const g = globalThis;
   let storage = null;
@@ -61,10 +87,10 @@ function defaults() {
     navigator: g.navigator,
     storage,
     fetch: g.fetch?.bind(g),
-    uuid: () => g.crypto.randomUUID(),
+    uuid: () => uuidV4(g.crypto),
     now: () => Date.now(),
-    setInterval: g.setInterval.bind(g),
-    clearInterval: g.clearInterval.bind(g),
+    setInterval: (f, ms) => g.setInterval(f, ms),
+    clearInterval: (id) => g.clearInterval(id),
   };
 }
 
@@ -78,13 +104,35 @@ function detectForm(w, nav) {
   }
 }
 
+// What init returns when telemetry could not start: every call does nothing.
+function inert() {
+  return {
+    track: () => false,
+    flush: () => Promise.resolve(),
+    clear: () => {},
+    session: null,
+    form: null,
+    tick: () => Promise.resolve(),
+    queued: () => ({ records: [], batches: [] }),
+  };
+}
+
+// One page's telemetry. It never throws: when it cannot start, it returns an instance that does nothing.
 export function createEvents(opts) {
+  try {
+    return start(opts);
+  } catch {
+    return inert();
+  }
+}
+
+function start(opts) {
   const g = { ...defaults(), ...(opts.globals ?? {}) };
   const { app: appName } = opts;
   const app = String(appName);
   const version = String(opts.version);
   const endpoint = opts.endpoint ?? "/api/events";
-  const interval = opts.interval ?? 60000;
+  const interval = opts.interval ?? 300000; // 5 minutes: one Worker request per open page per 5 minutes (owner, 2026-10-16)
   const maxRecords = opts.maxRecords ?? 5000;
   const enabled = typeof opts.enabled === "function" ? opts.enabled : () => false;
   const prefix = `events:${app}:`;
@@ -334,14 +382,26 @@ export function init(opts) {
 
 // Record one event. Does nothing before init() or while the switch is off. Returns whether it was queued.
 export function track(event, details) {
-  return current ? current.track(event, details) : false;
+  try {
+    return current ? current.track(event, details) : false;
+  } catch {
+    return false;
+  }
 }
 
 export function flush(opts) {
-  return current ? current.flush(opts) : Promise.resolve();
+  try {
+    return current ? current.flush(opts) : Promise.resolve();
+  } catch {
+    return Promise.resolve();
+  }
 }
 
 // Drop every queued record, sent or not: call it when the player turns telemetry off.
 export function clear() {
-  if (current) current.clear();
+  try {
+    if (current) current.clear();
+  } catch {
+    // never throw into the app
+  }
 }

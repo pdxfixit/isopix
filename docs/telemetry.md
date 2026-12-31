@@ -85,7 +85,7 @@ edit it here; update it with flarepress's `just events-vendor --client web
 --worker worker`, and `test/telemetry.test.mjs` fails on a hand edit). The
 client fills in the columns below, queues in memory and localStorage
 (`events:isopix:<session>`, at most 1000 records), and sends batches of JSON
-lines to `POST /api/events` every 60 s and when the page is hidden. The
+lines to `POST /api/events` every 5 minutes and when the page is hidden. The
 Worker (`worker/events-worker.js`, vendored) writes each batch as it came to
 the R2 bucket `isopix-telemetry` (binding `EVENTS`, `site/wrangler.toml`)
 under `v1/<day>/<batch>.jsonl`; the telemetry runner's job reads and empties
