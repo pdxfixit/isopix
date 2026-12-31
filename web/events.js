@@ -27,12 +27,14 @@ import { createEvents } from './events-client.js';
 
 export const APP = 'isopix';
 export const HOST = 'isopix.app';
-// Kept on the device since the first usage counts (2026-10-15), under its
-// old name: players keep their code, so the name does not change.
-export const DEVICE_KEY = 'isopix-usage-device';
+// The device's code, made at the first record after a yes and kept from then
+// on, also while sharing is off.
+export const DEVICE_KEY = 'isopix-share-device';
 // Set when the first app.open is recorded after a yes, and never reset.
 export const FIRST_KEY = 'isopix-share-first';
-export const OLD_FIRST_KEY = 'isopix-usage-first'; // releases to 1.2.216 set it on by default; ignored, removed at start
+// The code and the mark of releases to 1.2.216, made with nobody asked: never
+// used again, removed at every start (a tab still on one of them can remake them).
+export const OLD_KEYS = ['isopix-usage-device', 'isopix-usage-first'];
 export const SEND = true;           // false: queue only (R2 bucket `isopix-telemetry`, binding EVENTS, site/wrangler.toml)
 // Sends from here only: the live site, never a test browser or a preview.
 export const sendsFrom = ({ hostname, webdriver }) => SEND && hostname === HOST && !webdriver;
@@ -247,7 +249,7 @@ export function askedStorage(s) {
 export function forgetQueued(s, all) {
   try {
     s.removeItem(OLD_QUEUE_KEY);
-    s.removeItem(OLD_FIRST_KEY);
+    for (const k of OLD_KEYS) s.removeItem(k);
     const keys = Array.from({ length: s.length }, (_, i) => s.key(i));
     for (const k of keys) if (k?.startsWith(QUEUE) || (all && k?.startsWith(ASKED + QUEUE))) s.removeItem(k);
   } catch { /* blocked */ }

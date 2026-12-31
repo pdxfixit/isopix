@@ -8,7 +8,7 @@ import { gateQuestion, gateRight, canSend, tooLong, createSender } from '../feed
 import { uuidV4 } from '../events.js';
 
 let question = null;
-let onRight = null, gateOpener = null; // what the right answer does, and the control that asked
+let onRight = null, gateOpener = null, oneTry = false; // what the right answer does, the control that asked, and whether a wrong one closes the check
 let sending = false;
 const sender = createSender({
   fetch: (...a) => fetch(...a),
@@ -20,8 +20,10 @@ const sender = createSender({
 const backTo = (b) => { if (b && document.contains(b) && !$('#feedback').open && !$('#feedback-gate').open) b.focus({ preventScroll: true }); };
 
 // The grown-up check, for Feedback and for sharing play data (share.js): a new
-// sum each time; `right` runs only on its answer.
-export function openGate(opener, right) {
+// sum each time; `right` runs only on its answer. A wrong answer says so and
+// stays, or with `once` goes back to where the check was opened from.
+export function openGate(opener, right, { once = false } = {}) {
+  oneTry = once;
   gateOpener = opener;
   onRight = right;
   question = gateQuestion();
@@ -35,6 +37,7 @@ export function openGate(opener, right) {
 function checkGate() {
   if (!question) return;
   if (!gateRight(question, $('#gate-answer').value)) {
+    if (oneTry) { $('#feedback-gate').close('wrong'); return; }
     $('#gate-wrong').hidden = false;
     $('#gate-answer').select();
     return;

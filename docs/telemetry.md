@@ -35,8 +35,8 @@ in every app):
 - **The question** comes once per browser, the first time the app opens: after
   the welcome, or after the lesson the welcome led to. "Yes, share" opens the
   grown-up sum Feedback uses; only its right answer is a yes. "No thanks", Esc
-  or the back button is a no, for good. Canceling the sum goes back to the
-  question. Closed with no answer, the app asks at the next opening.
+  or the back button is a no, for good. A wrong answer or closing the
+  sum decides nothing: back to the question, or to Settings, and a new sum next time. Closed with no answer, the app asks at the next opening.
 - **The switch**, Settings → Share play data: on takes the sum, off takes none.
 - **The answer** is `isopix-share` in localStorage, `yes` or `no`; missing means
   nobody answered. It is not one of the settings, so no save of them, lesson or
@@ -49,6 +49,9 @@ in every app):
   `first_run` is true on the first `app.open` recorded in that browser after a
   yes and false on every later one (`isopix-share-first`), also when sharing is
   turned off and on. The mark earlier releases kept is ignored and removed.
+- **The device code** (`isopix-share-device`) is made at the first record after
+  a yes and kept from then on, also while sharing is off. The one earlier
+  releases made (`isopix-usage-device`) is deleted at start and never reused.
 - **Turned off,** what waits is deleted in every open tab, before its next
   record and its next batch.
 - **From before the question** (releases to 1.2.216, on by default): the old

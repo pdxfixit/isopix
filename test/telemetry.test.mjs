@@ -56,7 +56,7 @@ test('the question about play data: its exact words, two equal buttons, neither 
   const js = read('../web/ui/share.js');
   const yeses = [...js.matchAll(/answer\('yes'\)/g)].length;
   assert.ok(yeses > 0);
-  assert.equal([...js.matchAll(/openGate\([^\n]*\(\) => answer\('yes'\)\)/g)].length, yeses, 'every yes goes through the grown-up sum');
+  assert.equal([...js.matchAll(/openGate\([^\n]*\(\) => answer\('yes'\), \{ once: true \}\)/g)].length, yeses, 'every yes goes through the grown-up sum');
   for (const f of ['../web/app.js', '../web/ui/screens.js', '../web/ui/files.js']) assert.doesNotMatch(read(f), /saveShare/, `${f} saves an answer itself`);
 });
 

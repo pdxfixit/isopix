@@ -62,7 +62,7 @@ test('seq counts from 0 within a session; the player is the device code, one fun
   const [a, b] = records();
   assert.deepEqual([a.seq, b.seq], [0, 1]);
   assert.equal(a.player, b.player);
-  assert.equal(JSON.parse(storage.getItem('isopix-usage-device')).id, a.player, 'the stored device code');
+  assert.equal(JSON.parse(storage.getItem('isopix-share-device')).id, a.player, 'the stored device code');
 });
 
 test('an event not in the list is not recorded, and a detail key not listed for it is dropped', () => {
@@ -253,7 +253,7 @@ test('the switch lived through: a yes later starts the count then, a no ends it,
 
 test('what an earlier release queued, on by default, is deleted and never picked up', async () => {
   const old = JSON.stringify({ t: 0, queue: ['{"event":"app.open"}'], batches: [{ id: 'b', body: '{"event":"app.open"}\n' }] });
-  const raw = fakeStorage({ 'events:isopix:old': old, 'isopix-events': '[]', 'isopix-usage-first': '1', 'isopix-settings': '{}' });
+  const raw = fakeStorage({ 'events:isopix:old': old, 'isopix-events': '[]', 'isopix-usage-first': '1', 'isopix-usage-device': '{"id":"abababababab"}', 'isopix-settings': '{}' });
   const { client, t, sent } = tracker({ storage: E.askedStorage(raw) });
   t.track('app.open');
   await client.flush();
@@ -261,10 +261,10 @@ test('what an earlier release queued, on by default, is deleted and never picked
   t.track('app.open');
   assert.ok([...raw.m.keys()].some((k) => k.startsWith('asked:events:isopix:')), 'its own queue is kept under asked:');
   E.forgetQueued(raw, false);
-  assert.ok(!raw.m.has('events:isopix:old') && !raw.m.has('isopix-events') && !raw.m.has('isopix-usage-first'));
+  assert.ok(!raw.m.has('events:isopix:old') && !raw.m.has('isopix-events') && !raw.m.has('isopix-usage-first') && !raw.m.has('isopix-usage-device'), 'the old code too: a yes starts a new one');
   assert.ok([...raw.m.keys()].some((k) => k.startsWith('asked:events:isopix:')), 'a yes keeps what it queued');
   E.forgetQueued(raw, true);
-  assert.deepEqual([...raw.m.keys()].filter((k) => !k.endsWith('isopix-usage-device')), ['isopix-settings']);
+  assert.deepEqual([...raw.m.keys()].filter((k) => !k.endsWith('isopix-share-device')), ['isopix-settings']);
 });
 
 test('initEvents: no client, no code and no first-run mark before a yes', () => {

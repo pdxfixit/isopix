@@ -679,7 +679,7 @@ VIEWS['welcome-first'] = { fresh: true, js: `if (!document.querySelector('#welco
   ${TOUR}` };
 // The question about play data (web/ui/share.js): it opens by itself, with nothing recorded,
 // queued or coded before an answer; canceling the sum or missing it is no yes.
-const NOTHING = `{ const ks = Object.keys(localStorage).filter((k) => /events:isopix:|isopix-usage|isopix-share-first/.test(k)), n = window.isopix.events.queued().records.length;
+const NOTHING = `{ const ks = Object.keys(localStorage).filter((k) => /events:isopix:|isopix-usage|isopix-share-/.test(k)), n = window.isopix.events.queued().records.length;
   if (ks.length || n || window.isopix.events.session) throw new Error('before a yes: ' + n + ' records, keys ' + ks); }`;
 const ASKED = `const ask = document.querySelector('#share-ask'), said = () => localStorage.getItem('isopix-share');
   if (!ask.open || said() !== null) throw new Error('the question did not open, or was answered: ' + said()); ${NOTHING}`;
@@ -689,7 +689,8 @@ VIEWS['share-ask'] = { fresh: true, js: `${ASKED} ${CENTERED('#share-ask')}
   if (Math.abs(no.width - yes.width) > 0.5 || Math.abs(no.height - yes.height) > 0.5) throw new Error('the buttons are not the same size');
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', bubbles: true })); if (!ask.open) throw new Error('a key closed the question');
   const gate = document.querySelector('#feedback-gate');
-  ${q('#share-yes')} ${SUM(1)} if (!gate.open || said() !== null) throw new Error('a wrong sum closed the check or answered');
+  ${q('#share-yes')} ${SUM(1)} if (gate.open || !ask.open || said() !== null) throw new Error('a wrong sum did not go back to the question, or answered');
+  ${q('#share-yes')} ${nap} if (!gate.open || !document.querySelector('#gate-wrong').hidden) throw new Error('Yes did not ask a fresh sum');
   gate.requestClose(); ${nap} if (!ask.open || said() !== null) throw new Error('canceling the sum answered, or closed the question'); ${NOTHING}
   document.querySelector('#share-title').focus();` };
 VIEWS['share-sum'] = { fresh: true, js: `${ASKED} ${q('#share-yes')} ${nap} if (!document.querySelector('#feedback-gate').open) throw new Error('Yes did not open the sum');` };
