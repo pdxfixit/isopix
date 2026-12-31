@@ -33,7 +33,7 @@ dirty=$(git status --porcelain | wc -l | tr -d ' ')
 [ "$dirty" = 0 ] || warn "$dirty uncommitted file(s) here (git status)"
 
 # Tools. Tests need node; tools need python3 3.8+; just look needs Node's own
-# WebSocket (Node 22+) and Chrome; just land and just ci-wait need gh.
+# WebSocket (Node 22+) and Chrome; just ci-wait needs gh.
 if command -v just > /dev/null; then ok "just $(just --version | cut -d' ' -f2)"
 else fail "just is missing (brew install just, or pip install rust-just)"; fi
 if command -v node > /dev/null; then
@@ -52,8 +52,9 @@ if [ -z "$chrome" ]; then
   done
 fi
 [ -n "$chrome" ] && [ -x "$chrome" ] && ok "Chrome for just look and the other browser checks" || warn "no Chrome found (set CHROME=…): just look and the browser checks can't run"
-if command -v gh > /dev/null && gh auth status > /dev/null 2>&1; then ok "gh is signed in (just land, just ci-wait)"
-else warn "gh is missing or signed out: just land and just ci-wait can't run; push a land/ branch and say so"; fi
+# Asked with gh api, as just ci-wait reads: a cloud session's gh works there while gh auth status calls it signed out.
+if command -v gh > /dev/null && gh api 'repos/{owner}/{repo}' > /dev/null 2>&1; then ok "gh reads this repo on GitHub (just ci-wait)"
+else warn "gh is missing, signed out or offline: just ci-wait can't run; just land needs only git push"; fi
 [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || warn "CLOUDFLARE_API_TOKEN is set here: agents hold none (GitHub deploys)"
 
 

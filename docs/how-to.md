@@ -8,7 +8,7 @@ Step by step for the common jobs, so a fresh session never has to guess. [AGENTS
 |---|---|---|
 | A worktree (`.claude/worktrees/agent-…`, or a branch of your own) | Edit, `just test`, `just prove`, `just look`, commit on your branch, `just land` from it (no sha: this branch's commits) | Deploy. GitHub deploys every push to `main` that changes `web/`, `worker/` or `site/`. |
 | The main checkout (on `main`) | All of the above, plus `just land <sha>…` for other agents' commits | `just --yes deploy`: the owner's fallback from his Mac; agents hold no Cloudflare token. |
-| A cloud session | Edit, test, `just look` (Chrome is in `/opt/pw-browsers`), commit, `just land` when `gh` is signed in | Deploy. Without `gh`, `just land` and `just ci-wait` cannot run: push the commits to a `land/<topic>` branch and say so; a session with `gh` lands it. |
+| A cloud session | Edit, test, `just look` (Chrome is in `/opt/pw-browsers`), commit, `just land`, `just ci-wait` | Deploy. If the push to `main` is refused, push the commits to a `land/<topic>` branch and say so; a session that can push lands it. |
 
 A cloud clone can be shallow. `just version` and the stamp checks count commits, so run `git fetch --unshallow` first (`tools/cloud_setup.sh` does it at session start).
 

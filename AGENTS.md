@@ -30,7 +30,7 @@ This file is the contract: how to start, how to verify and ship, and the rules f
 
 ### CI (GitHub Actions, `.github/workflows/`)
 
-- After each push, read the run: `gh run list --limit 3`, then `gh run view <id> --log-failed`. Fix a red run before anything else.
+- After each push, read the run: `just ci-wait`, then a red run's log: `gh run view <id> --log-failed`, or in a cloud session, which refuses `gh run`, `gh api 'repos/{owner}/{repo}/actions/runs/<id>/jobs'` for the job and `…/actions/jobs/<job id>/logs`. Fix a red run before anything else.
 - **Every bug fixed adds a test that fails without the fix** (`just prove`).
 - **Every session closes one CI gap:** a check that would have caught a past mistake. Record it in `docs/state.md` under "CI gaps closed".
 

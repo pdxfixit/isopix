@@ -33,3 +33,11 @@ test('CI installs the just that cloud sessions install, and the docs name it', (
   assert.ok(installs >= 3);
   assert.match(read('docs/environment.md'), new RegExp(`just ${pinned.replace(/\.\d+$/, '')} or newer`));
 });
+
+test('the cloud setup line is the same in the script and the docs, with no absolute path', () => {
+  const line = /if \[ -f (\S+) \]; then bash \1; fi/;
+  const [script, docs] = ['tools/cloud_setup.sh', 'docs/environment.md'].map((p) => read(p).match(line));
+  assert.ok(script && docs, 'both give the setup line');
+  assert.equal(docs[0], script[0]);
+  assert.equal(script[1], 'isopix/tools/cloud_setup.sh', 'relative: the folder above the clone differs between sessions');
+});

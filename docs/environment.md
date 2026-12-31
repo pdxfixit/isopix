@@ -57,7 +57,9 @@ Check them all: `node --version; python3 --version; just --version; gh auth stat
 Cloud sessions test, look and push; they never deploy and hold no Cloudflare
 token (2026-10-15: GitHub deploys with this repo's own token). The
 environment's setup script is a shim to `tools/cloud_setup.sh`:
-`f=/home/user/isopix/tools/cloud_setup.sh; [ -f "$f" ] && bash "$f" || true`.
+`if [ -f isopix/tools/cloud_setup.sh ]; then bash isopix/tools/cloud_setup.sh; fi`
+(it starts in the folder that holds the clone, whose full path differs between
+sessions).
 `.claude/hooks/session-start.sh` runs the same script at every session start
 (git settings live in each fresh clone). It installs `just` (pinned), runs
 `just setup`, and warns if a `CLOUDFLARE_API_TOKEN` is still in the

@@ -7,7 +7,7 @@
 # Two callers, both one-line shims:
 #   - the cloud environment's setup script (runs as root before Claude starts;
 #     its result is cached for about a week):
-#       f=/home/user/isopix/tools/cloud_setup.sh; [ -f "$f" ] && bash "$f" || true
+#       if [ -f isopix/tools/cloud_setup.sh ]; then bash isopix/tools/cloud_setup.sh; fi
 #   - .claude/hooks/session-start.sh, every session: git settings live in each
 #     fresh clone, and the setup script's result is cached.
 #
