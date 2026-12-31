@@ -87,7 +87,7 @@ export const EVENTS = {
   'app.foreground': ['away_ms'],
   'app.background': ['shown_ms'],
   'app.close': ['shown_ms'],
-  'screen.view': ['from'],
+  'screen.view': ['from', 'to'],
   'dialog.open': ['dialog'],
   'dialog.close': ['dialog', 'answer', 'ms'],
   'control.use': ['control', 'group', 'layout', 'vw', 'vh', 'input'],
@@ -206,8 +206,8 @@ export function createTracker({ client, enabled, now = Date.now, later = setTime
   return {
     track,
     get screen() { return screen; },
-    // A new screen: screen.view says where it came from.
-    view(name) { if (name === screen) return; const from = screen; screen = name; track('screen.view', { from }); },
+    // A new screen: screen.view says where it came from and what it is.
+    view(name) { if (name === screen) return; const from = screen; screen = name; track('screen.view', { from, to: name }); },
     // A setting changed. Number changes to one key less than SETTLE_MS apart
     // (a slider dragged) become one record, from the first old value to the
     // last; anything else is recorded at once. Colors and the symmetry center
