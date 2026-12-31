@@ -10,6 +10,8 @@
 # A read that fails (network, rate limit) keeps the last answer and tries again:
 # one reset connection once ended a 40-minute wait (2026-10-19). The default limit
 # outlasts the deploy job's (test/ci-limits.test.mjs).
+# A branch's commit runs only through a pull request or by hand (test.yml), so one with
+# no run after 2 minutes will get none: say so instead of waiting out the hour.
 set -euo pipefail
 
 ref=origin/main timeout=60
@@ -27,17 +29,22 @@ sha=$(git rev-parse --verify --quiet "$ref^{commit}") || { echo "🛑 no commit 
 
 echo "⏳ waiting for GitHub Actions on ${sha:0:7} ($(git log -1 --format=%s "$sha" | cut -c1-60))"
 end=$(( $(date +%s) + timeout * 60 ))
-runs= misses=0
+git merge-base --is-ancestor "$sha" origin/main && on_main=1 || on_main=
+runs= misses=0 empty=0
 while :; do
   if next=$(gh api -X GET 'repos/{owner}/{repo}/actions/runs' -f head_sha="$sha" -F per_page=100 \
     -q '.workflow_runs[] | select(.event != "schedule") | "\(.name)\t\(.status)\t\(.conclusion)\t\(.html_url)"' 2>/dev/null); then
     runs=$next misses=0
+    [ -n "$runs" ] || empty=$((empty + 1))
   else
     misses=$((misses + 1))
     [ "$misses" = 3 ] && echo "⚠️ GitHub has not answered for a minute (network? rate limit?); still waiting" >&2
   fi
   # Done when the test run is there and nothing is still queued or running.
   if grep -q $'^test\t' <<<"$runs" && ! cut -f2 <<<"$runs" | grep -qv '^completed$'; then break; fi
+  if [ -z "$runs$on_main" ] && [ "$empty" -ge 6 ]; then
+    echo "🛑 no run for ${sha:0:7}: it is not on main, and a branch runs only with a pull request (or by hand: Actions → test → Run workflow)" >&2; exit 2
+  fi
   if [ "$(date +%s)" -ge "$end" ]; then echo "🛑 not finished after $timeout min:"; echo "${runs:-no runs yet}"; exit 1; fi
   sleep 20
 done

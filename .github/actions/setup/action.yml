@@ -1,0 +1,14 @@
+# The tools every job that runs `just` needs: Node (.node-version) and just (the
+# release tools/cloud_setup.sh pins; test/toolchain.test.mjs compares them).
+# Check the repo out first: `uses: ./.github/actions/setup` reads it from there.
+name: setup
+description: Node from .node-version, and the pinned just
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .node-version
+    - name: Install just (pinned release; Ubuntu's is too old for [positional-arguments])
+      shell: bash
+      run: curl -sSfL https://github.com/casey/just/releases/download/1.58.0/just-1.58.0-x86_64-unknown-linux-musl.tar.gz | sudo tar xz -C /usr/local/bin just && just --version

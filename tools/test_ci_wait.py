@@ -69,6 +69,17 @@ class CiWait(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("❌ test: failure (https://github.com/o/r/actions/runs/7)", out)
 
+    def test_a_branch_commit_with_no_run_is_not_waited_for(self):
+        self.git("checkout", "-q", "-b", "topic")
+        self.git("commit", "-q", "--allow-empty", "-m", "second")
+        code, out = self.wait(*[[]] * 6, args=["topic"])
+        self.assertEqual(code, 2, out)
+        self.assertIn("pull request", out)
+
+    def test_a_main_commit_with_no_run_yet_is_waited_for(self):
+        code, out = self.wait(*[[]] * 8, [("test", "completed", "success", "u1")])
+        self.assertEqual(code, 0, out)
+
 
 if __name__ == "__main__":
     unittest.main()

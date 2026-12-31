@@ -30,12 +30,13 @@ site() { "$TOOL" "$SITE" "$@"; }
 # test/ci-limits.test.mjs keeps the three limits in step. SKIP_CI=1 skips
 # this, for when GitHub or gh is down; say so in the report. Without a logged-in
 # gh (a cloud session), it reads the public repo's runs from GitHub's API instead.
-ci_run() {  # "id status conclusion" of test.yml's newest run for $1, or nothing
+# Only main's runs count: a pull request's run tests GitHub's merge commit, not this one, and may be canceled.
+ci_run() {  # "id status conclusion" of test.yml's newest run on main for $1, or nothing
   if gh auth status >/dev/null 2>&1; then
-    gh run list --workflow test.yml --commit "$1" --limit 1 --json databaseId,status,conclusion \
+    gh run list --workflow test.yml --branch main --commit "$1" --limit 1 --json databaseId,status,conclusion \
       -q '.[0] | "\(.databaseId) \(.status) \(.conclusion)"' 2>/dev/null || true
   else
-    curl -fsS -m 20 ${GITHUB_TOKEN:+-H "Authorization: Bearer $GITHUB_TOKEN"} "https://api.github.com/repos/pdxfixit/isopix/actions/workflows/test.yml/runs?head_sha=$1&per_page=1" 2>/dev/null \
+    curl -fsS -m 20 ${GITHUB_TOKEN:+-H "Authorization: Bearer $GITHUB_TOKEN"} "https://api.github.com/repos/pdxfixit/isopix/actions/workflows/test.yml/runs?branch=main&head_sha=$1&per_page=1" 2>/dev/null \
       | python3 -c 'import json,sys; r=json.load(sys.stdin)["workflow_runs"]; print(r and "%s %s %s" % (r[0]["id"], r[0]["status"], r[0]["conclusion"]) or "")' 2>/dev/null || true
   fi
 }
