@@ -215,6 +215,13 @@ export function createTracker({ client, enabled, now = Date.now, later = setTime
   };
 }
 
+// The client sends its waiting batches one after another and asks the switch
+// only before the first: this asks before each, so none leaves after it goes off.
+export const whileOn = (enabled, send) => async (...args) => {
+  if (!enabled()) throw new Error('Share play data is off');
+  return send(...args);
+};
+
 // What the page shows now, for layoutOf.
 function lookOfPage() {
   const cs = (sel) => { const el = document.querySelector(sel); return el ? getComputedStyle(el) : null; };
@@ -324,7 +331,7 @@ export function initEvents({ enabled, keyAction = () => null, now = Date.now, st
     client = createEvents({
       app: APP, version: self.ISOPIX_VERSION, player: () => playerId(storage), screen: () => t?.screen ?? 'draw', enabled,
       maxRecords: MAX_QUEUE,
-      globals: { uuid: uuidV4, ...(sends ? {} : { fetch: undefined, navigator: {} }) },
+      globals: { uuid: uuidV4, ...(sends ? { fetch: whileOn(enabled, (...a) => fetch(...a)) } : { fetch: undefined, navigator: {} }) },
     });
   } catch {
     client = { track: () => false, clear: () => {}, flush: async () => {}, queued: () => ({ records: [], batches: [] }), session: null, form: null };

@@ -52,9 +52,31 @@ export async function idbDel(key) {
   } catch { return false; }
 }
 
-export function loadSettings(defaults) {
+export const SETTINGS_KEY = 'isopix-settings';
+
+// The Share play data switch as saved in this browser: true or false; null
+// when nobody has set it yet (a first visit, or settings from before the
+// switch); undefined when what is saved cannot be read.
+export function savedUsage() {
   try {
-    const s = JSON.parse(localStorage.getItem('isopix-settings') || '{}');
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (raw === null) return null;
+    const s = JSON.parse(raw);
+    if (!s || typeof s !== 'object' || Array.isArray(s)) return undefined;
+    if (!('usage' in s)) return null;
+    return typeof s.usage === 'boolean' ? s.usage : undefined;
+  } catch { return undefined; }
+}
+
+export function loadSettings(defaults) {
+  const out = readSettings(defaults);
+  // A switch that cannot be read counts as off: it may have been turned off.
+  if ('usage' in defaults && savedUsage() === undefined) out.usage = false;
+  return out;
+}
+function readSettings(defaults) {
+  try {
+    const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
     const out = { ...defaults };
     // Only keep known keys with the default's type: a stale or bad value falls back.
     for (const k of Object.keys(defaults)) if (k in s && typeof s[k] === typeof defaults[k]) out[k] = s[k];
@@ -62,7 +84,7 @@ export function loadSettings(defaults) {
   } catch { return { ...defaults }; }
 }
 export function saveSettings(s) {
-  try { localStorage.setItem('isopix-settings', JSON.stringify(s)); } catch { /* storage blocked */ }
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch { /* storage blocked */ }
 }
 
 // ---------- saving and opening files ----------

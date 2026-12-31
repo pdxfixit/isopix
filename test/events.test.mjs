@@ -201,12 +201,35 @@ test('the hooks: the click, key and stroke listeners pass on to events, and ever
   assert.match(eventsJs, /control\(el, e\);/);
   assert.match(eventsJs, /shortcut\(a\)/);
   assert.match(eventsJs, /addEventListener\('pointerdown', stroke/);
-  assert.match(appJs, /initEvents\(\{ enabled: \(\) => app\.settings\.usage, keyAction: /);
+  assert.match(appJs, /initEvents\(\{ enabled: sharing, keyAction: /);
   assert.match(appJs, /const from = app\.settings\[k\];[\s\S]{0,300}app\.events\?\.setting\(k, from, v\)/);
   assert.match(appJs, /if \(k === 'usage' && !v\) app\.events\?\.clear\(\)/);
-  // app.settings is written only in set(), at load, and when a lesson gives the person's settings back.
+  // app.settings is written only in set(), followUsage(), at load, and when a lesson gives the person's settings back.
   const writes = [...appJs.matchAll(/app\.settings(?:\[[^\]]+\]|\.\w+)? = /g)].length;
-  assert.equal(writes, 3, 'app.settings is written in set(), when settings move house, and when a lesson ends; a new write skips setting.change: use set()');
+  assert.equal(writes, 4, 'app.settings is written in set(), when the switch follows another tab, when settings move house, and when a lesson ends; a new write skips setting.change: use set()');
+});
+
+test('the switch going off between two batches stops the second', async () => {
+  const { state, storage, sent } = tracker();
+  let on = true;
+  const send = E.whileOn(() => on, async () => { sent.push(1); return { status: 204 }; });
+  await send('/api/events', {});
+  on = false;
+  await assert.rejects(send('/api/events', {}));
+  assert.equal(sent.length, 1);
+  assert.match(eventsJs, /fetch: whileOn\(enabled, /, 'initEvents sends through it');
+  // And under the shared client: many batches waiting, switched off while the first is on its way.
+  sent.length = 0;
+  const two = createEvents({
+    app: E.APP, version: '1', player: 'p', screen: 'draw', enabled: () => state.on, form: 'phone',
+    globals: {
+      window: {}, document: undefined, navigator: {}, storage, uuid: E.uuidV4, setInterval: () => 0, clearInterval: () => {},
+      fetch: E.whileOn(() => state.on, async () => { sent.push(1); state.on = false; return { status: 204 }; }),
+    },
+  });
+  for (let i = 0; i < 3; i++) two.track('app.open', { pad: 'x'.repeat(40000) });
+  await two.flush();
+  assert.equal(sent.length, 1, 'only the batch already on its way');
 });
 
 test('a UUID without crypto.randomUUID (plain http has none), so the client starts there too', () => {

@@ -90,7 +90,11 @@ Worker (`worker/events-worker.js`, vendored) writes each batch as it came to
 the R2 bucket `isopix-telemetry` (binding `EVENTS`, `site/wrangler.toml`)
 under `v1/<day>/<batch>.jsonl`; the telemetry runner's job reads and empties
 it. It sends only from https://isopix.app and never from automated browsers.
-With the switch off nothing is recorded and the queue is emptied.
+With the switch off nothing is recorded and the queue is emptied. It is one
+switch for the browser: off in one tab stops every open tab, before its next
+record and its next batch, and a lesson's end never turns it back on. When the
+saved settings cannot be read (damaged, or storage blocked) it counts as off;
+with nothing saved, a first visit, it is on.
 
 | Column | Isopix |
 |---|---|

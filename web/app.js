@@ -117,12 +117,33 @@ window.isopix = app; // for debugging and the look tool
 // Every setting passes here, so setting.change (events.js) has the old value
 // too. A lesson's own picks are not the person's: its settings come back after.
 export const set = (k, v) => {
+  if (k !== 'usage') sharing(); // so saving here never undoes a switch turned off in another tab
   const from = app.settings[k];
   app.settings[k] = v;
   store.saveSettings(app.settings);
   if (k === 'usage' && !v) app.events?.clear(); // off: nothing recorded, the queue emptied
   else if (!app.practice) app.events?.setting(k, from, v);
 };
+// Share play data is one switch for the browser, and each tab holds its own
+// copy of the settings: this one takes on what another tab saved.
+function followUsage(on) {
+  if (app.settings.usage === on) return;
+  app.settings.usage = on;
+  if (!on) app.events?.clear();
+  $('#opt-usage').checked = on;
+}
+// Whether to record and send, asked at every event and every send. Off in any
+// tab is off here, even in a tab that was asleep and missed the storage event.
+function sharing() {
+  if (store.savedUsage() === false) followUsage(false);
+  return app.settings.usage;
+}
+// Fires only for another tab's save: off empties this tab's queue at once.
+addEventListener('storage', (e) => {
+  if (e.key !== store.SETTINGS_KEY) return;
+  const on = store.savedUsage();
+  if (typeof on === 'boolean') followUsage(on);
+});
 let toastTimer;
 export function toast(msg) {
   const t = $('#toast');
@@ -255,7 +276,8 @@ async function endPractice(keep) {
   // A stamp saved in the lesson stays only when the practice drawing is kept.
   if (!kept) { app.stamps = was.stamps; app.palettes = was.palettes; }
   // The person's settings come back either way (the lesson picked tools and brushes for them).
-  app.settings = { ...was.settings, welcomed: app.settings.welcomed };
+  // Share play data stays as it is now: turned off during the lesson, it stays off.
+  app.settings = { ...was.settings, welcomed: app.settings.welcomed, usage: sharing() };
   store.saveSettings(app.settings);
   app.practice = null;
   if (kept) { saveMine(); savePalettes(); await addDrawing(kept); }
@@ -513,7 +535,7 @@ function wire() {
 }
 
 async function boot() {
-  app.events = initEvents({ enabled: () => app.settings.usage, keyAction: (e) => keyFor(e)?.action ?? null });
+  app.events = initEvents({ enabled: sharing, keyAction: (e) => keyFor(e)?.action ?? null });
   app.events.cells(() => cellsBucket(app.drawing.cells.size));
   app.events.onLeave(() => { leaveDrawing('left'); leaveLesson('left'); });
   watchDialogs();

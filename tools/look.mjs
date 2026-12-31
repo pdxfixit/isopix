@@ -86,7 +86,23 @@ const VIEWS = {
     const stored = () => Object.keys(localStorage).filter((k) => k.startsWith('events:isopix:'));
     if (recs().length || stored().length) throw new Error('switching usage off left ' + recs().length + ' records, ' + stored().length + ' stored');
     ${q('[data-tool="pencil"]')} if (recs().length) throw new Error('recorded with usage off');
-    document.querySelector('#opt-usage').click(); document.querySelector('#settings').close();` },
+    document.querySelector('#opt-usage').click(); document.querySelector('#settings').close();
+    // Another tab turns it off: this one, still holding its own settings, stops, and its next save does not turn it back on.
+    const key = 'isopix-settings', saved = () => JSON.parse(localStorage.getItem(key));
+    const elsewhere = (usage) => localStorage.setItem(key, JSON.stringify({ ...saved(), usage }));
+    ${q('[data-tool="eraser"]')} if (!recs().length) throw new Error('nothing recorded with usage back on');
+    elsewhere(false); dispatchEvent(new StorageEvent('storage', { key }));
+    if (recs().length || stored().length || document.querySelector('#opt-usage').checked) throw new Error('off in another tab did not stop this one');
+    elsewhere(true); dispatchEvent(new StorageEvent('storage', { key })); ${q('[data-tool="pencil"]')} if (!recs().length) throw new Error('on in another tab did not reach this one');
+    elsewhere(false); ${q('[data-tool="eraser"]')} // asleep: no storage event came
+    if (recs().length || saved().usage !== false) throw new Error('a tab that missed the event recorded, or saved the switch back on');
+    document.querySelector('#opt-usage').click();
+    // Off during a lesson stays off after it.
+    window.isopix.tour.start('basics'); document.querySelector('#opt-usage').click(); window.isopix.tour.stop();
+    [...document.querySelectorAll('button')].find((b) => b.textContent === 'Back to my drawing').click(); await new Promise((r) => setTimeout(r, 300));
+    if (window.isopix.practice) throw new Error('the lesson did not end');
+    if (window.isopix.settings.usage || saved().usage !== false) throw new Error('the end of a lesson turned usage back on');
+    document.querySelector('#opt-usage').click();` },
   // A real swatch tap on the Eraser switches to the Pencil; on Fill it does not; the auto-shade toggle never does.
   'color-pick': { js: `const pressed = () => document.querySelector('[data-tool][aria-pressed="true"]').dataset.tool;
     ${q('[data-tool="eraser"]')} document.querySelector('#palette .swatch:nth-child(2)').click();
