@@ -26,6 +26,7 @@ import { afterChange, closePopover, commit, cycleMode, openPopover, placeHandle,
 import { addDrawing, openAtStart } from './ui/gallery.js';
 import { loadMine, saveMine } from './ui/stamps.js';
 import { liveBox, placeStampHandle, updateStampbar, wireLiveStamp } from './ui/livestamp.js';
+import { askShare, sharing, startShare } from './ui/share.js';
 import { loadPalettes, savePalettes, wirePalettes } from './ui/palettes.js';
 import { setBar, isMaking, cancelVideo, videoButton } from './ui/video.js';
 import { cancelGesture, gesture, onDown, onKey, onMove, onUp, onWheel } from './ui/input.js';
@@ -49,7 +50,6 @@ export const DEFAULTS = {
   custom: '', // before palettes: the one custom color; loadPalettes turns it into "My colors"
   welcomed: false, // the welcome card was closed on this device
   savePng: true, // Save writes a PNG with the drawing inside; off: a .isopix.json file
-  usage: true, // Share play data (events.js; Settings)
 };
 export const BRUSH_LABEL = { triangle: 'Triangle', rhombus: 'Rhombus', hexagon: 'Hexagon', trapezoid: 'Trapezoid', bigtri: 'Big triangle', face: 'Drag a face', cube: 'Drag a cube', stamp: 'Stamp' };
 export const DRAG_BRUSHES = new Set(['face', 'cube', 'stamp']);
@@ -117,33 +117,11 @@ window.isopix = app; // for debugging and the look tool
 // Every setting passes here, so setting.change (events.js) has the old value
 // too. A lesson's own picks are not the person's: its settings come back after.
 export const set = (k, v) => {
-  if (k !== 'usage') sharing(); // so saving here never undoes a switch turned off in another tab
   const from = app.settings[k];
   app.settings[k] = v;
   store.saveSettings(app.settings);
-  if (k === 'usage' && !v) app.events?.clear(); // off: nothing recorded, the queue emptied
-  else if (!app.practice) app.events?.setting(k, from, v);
+  if (!app.practice) app.events?.setting(k, from, v);
 };
-// Share play data is one switch for the browser, and each tab holds its own
-// copy of the settings: this one takes on what another tab saved.
-function followUsage(on) {
-  if (app.settings.usage === on) return;
-  app.settings.usage = on;
-  if (!on) app.events?.clear();
-  $('#opt-usage').checked = on;
-}
-// Whether to record and send, asked at every event and every send. Off in any
-// tab is off here, even in a tab that was asleep and missed the storage event.
-function sharing() {
-  if (store.savedUsage() === false) followUsage(false);
-  return app.settings.usage;
-}
-// Fires only for another tab's save: off empties this tab's queue at once.
-addEventListener('storage', (e) => {
-  if (e.key !== store.SETTINGS_KEY) return;
-  const on = store.savedUsage();
-  if (typeof on === 'boolean') followUsage(on);
-});
 let toastTimer;
 export function toast(msg) {
   const t = $('#toast');
@@ -276,14 +254,14 @@ async function endPractice(keep) {
   // A stamp saved in the lesson stays only when the practice drawing is kept.
   if (!kept) { app.stamps = was.stamps; app.palettes = was.palettes; }
   // The person's settings come back either way (the lesson picked tools and brushes for them).
-  // Share play data stays as it is now: turned off during the lesson, it stays off.
-  app.settings = { ...was.settings, welcomed: app.settings.welcomed, usage: sharing() };
+  app.settings = { ...was.settings, welcomed: app.settings.welcomed };
   store.saveSettings(app.settings);
   app.practice = null;
   if (kept) { saveMine(); savePalettes(); await addDrawing(kept); }
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
   buildPalette(); setTool(app.settings.tool); updateModeChip(); syncMenu(); computeLevel(true); afterChange({ changed: false }); updateFileUI();
   toast(kept ? 'Kept: it is in Drawings with your other drawings' : 'Back to your drawing');
+  setTimeout(askShare); // once the lesson is over (tour.js): the first visit may have gone straight into one
 }
 // A step's setup (lessons.js): the tool and brush it needs, or a sheet open at the right place.
 function lessonSetup(su) {
@@ -313,11 +291,11 @@ let lessonRun = null; // {id, at, done}
 function lessonDone(id) {
   if (lessonRun && lessonRun.id === id && !lessonRun.done) {
     lessonRun.done = true;
-    app.events?.track('content.finish', { kind: 'lesson', item: id, ms: Date.now() - lessonRun.at });
+    app.events?.track('content.finish', { kind: 'lesson', item: id, ms: app.events.elapsed(lessonRun.at) });
   }
 }
 function leaveLesson(why) {
-  if (lessonRun && !lessonRun.done) app.events?.track('content.abandon', { kind: 'lesson', item: lessonRun.id, ms: Date.now() - lessonRun.at, why });
+  if (lessonRun && !lessonRun.done) app.events?.track('content.abandon', { kind: 'lesson', item: lessonRun.id, ms: app.events.elapsed(lessonRun.at), why });
   if (why !== 'left') lessonRun = null;
 }
 
@@ -543,6 +521,7 @@ async function boot() {
   const arriving = await readMoveHash();
   if (arriving) app.events.track('isopix.move_arrived');
   if (arriving) takeMovedSettings(arriving);
+  startShare(); // before anything saves the settings: they may hold an old switch turned off
   readTheme();
   buildNotches();
   buildZoom();
@@ -574,13 +553,17 @@ async function boot() {
   // here (or is bringing one) is not new, so it never opens for them later.
   app.welcome = initWelcome({
     dialog: $('#welcome'),
-    onClose: (how) => { if (!app.settings.welcomed) set('welcomed', true); if (how === 'tour') startLesson('basics'); },
+    onClose: (how) => { if (!app.settings.welcomed) set('welcomed', true); if (how === 'tour') startLesson('basics'); else askShare(); },
   });
-  // The controls work now: the loading screen finishes its turn and fades, then the welcome.
+  // The controls work now: the loading screen finishes its turn and fades, then the welcome,
+  // then the question about play data, never on top of it.
   app.events.opened();
   const loaded = self.ISOPIX_LOADING ? self.ISOPIX_LOADING.done() : Promise.resolve();
   if (welcomeDue({ welcomed: app.settings.welcomed, hasContent: hasContent(), arriving: !!arriving })) loaded.then(() => app.welcome.open());
-  else if (!app.settings.welcomed) set('welcomed', true);
+  else {
+    if (!app.settings.welcomed) set('welcomed', true);
+    loaded.then(askShare);
+  }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });
   window.addEventListener('pagehide', saveNow);
   const label = $('#version-label');

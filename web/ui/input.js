@@ -348,6 +348,7 @@ export function zoomBy(f) {
 // Keys come from the table in keys.js; the Help sheet lists the same table.
 const ANYWHERE = new Set(['save', 'saveas', 'open']); // Ctrl+S, Ctrl+Shift+S, Ctrl+O work in the sheets too
 export function onKey(e) {
+  if ($('#share-ask').open) return; // a key that opens a sheet would close the question, which counts as a no
   if (e.target.closest && e.target.closest('dialog, input, select, textarea') && !ANYWHERE.has(keyFor(e)?.action)) return;
   if (e.key === ' ') {
     if (e.type === 'keydown') { spaceHeld = true; e.preventDefault(); } else spaceHeld = false;

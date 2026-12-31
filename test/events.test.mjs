@@ -62,7 +62,7 @@ test('seq counts from 0 within a session; the player is the device code, one fun
   const [a, b] = records();
   assert.deepEqual([a.seq, b.seq], [0, 1]);
   assert.equal(a.player, b.player);
-  assert.equal(JSON.parse(storage.getItem('isopix-usage-device')).id, a.player, 'the stored device code');
+  assert.equal(JSON.parse(storage.getItem('isopix-share-device')).id, a.player, 'the stored device code');
 });
 
 test('an event not in the list is not recorded, and a detail key not listed for it is dropped', () => {
@@ -100,7 +100,7 @@ test('with the switch off nothing is recorded and the queue is emptied, stored c
   assert.equal(records().length, 0);
 });
 
-test('a batch goes to POST /api/events as JSON lines, with a batch id', async () => {
+test('a batch goes to the client\'s endpoint as JSON lines, with a batch id', async () => {
   const { t, client, sent } = tracker();
   t.track('app.open'); t.track('dialog.open', { dialog: 'welcome' });
   await client.flush();
@@ -203,33 +203,67 @@ test('the hooks: the click, key and stroke listeners pass on to events, and ever
   assert.match(eventsJs, /addEventListener\('pointerdown', stroke/);
   assert.match(appJs, /initEvents\(\{ enabled: sharing, keyAction: /);
   assert.match(appJs, /const from = app\.settings\[k\];[\s\S]{0,300}app\.events\?\.setting\(k, from, v\)/);
-  assert.match(appJs, /if \(k === 'usage' && !v\) app\.events\?\.clear\(\)/);
-  // app.settings is written only in set(), followUsage(), at load, and when a lesson gives the person's settings back.
+  // app.settings is written only in set(), at load, and when a lesson gives the person's settings back.
   const writes = [...appJs.matchAll(/app\.settings(?:\[[^\]]+\]|\.\w+)? = /g)].length;
-  assert.equal(writes, 4, 'app.settings is written in set(), when the switch follows another tab, when settings move house, and when a lesson ends; a new write skips setting.change: use set()');
+  assert.equal(writes, 3, 'app.settings is written in set(), when settings move house, and when a lesson ends; a new write skips setting.change: use set()');
 });
 
 test('the switch going off between two batches stops the second', async () => {
+  // The shared client asks the switch before each batch: many waiting, switched off while the first is on its way.
   const { state, storage, sent } = tracker();
-  let on = true;
-  const send = E.whileOn(() => on, async () => { sent.push(1); return { status: 204 }; });
-  await send('/api/events', {});
-  on = false;
-  await assert.rejects(send('/api/events', {}));
-  assert.equal(sent.length, 1);
-  assert.match(eventsJs, /fetch: whileOn\(enabled, /, 'initEvents sends through it');
-  // And under the shared client: many batches waiting, switched off while the first is on its way.
-  sent.length = 0;
   const two = createEvents({
     app: E.APP, version: '1', player: 'p', screen: 'draw', enabled: () => state.on, form: 'phone',
     globals: {
       window: {}, document: undefined, navigator: {}, storage, uuid: E.uuidV4, setInterval: () => 0, clearInterval: () => {},
-      fetch: E.whileOn(() => state.on, async () => { sent.push(1); state.on = false; return { status: 204 }; }),
+      fetch: async () => { sent.push(1); state.on = false; return { status: 204 }; },
     },
   });
   for (let i = 0; i < 3; i++) two.track('app.open', { pad: 'x'.repeat(40000) });
   await two.flush();
   assert.equal(sent.length, 1, 'only the batch already on its way');
+});
+
+test('the switch lived through: a yes later starts the count then, a no ends it, and time before a yes is never counted', () => {
+  let yes = false, now = 1000;
+  const said = [];
+  const c = E.createConsent({ enabled: () => yes, now: () => now, onYes: () => said.push('yes'), onOff: () => said.push('off') });
+  assert.equal(c.live(), false);
+  yes = true; now = 5000;
+  assert.equal(c.elapsed(2000), 0, 'something begun before the yes');
+  assert.equal(c.began, 5000);
+  now = 6000;
+  assert.equal(c.elapsed(2000), 1000);
+  assert.equal(c.elapsed(5500), 500);
+  yes = false; c.live(); c.live();
+  yes = true; now = 9000; c.live();
+  assert.equal(c.began, 9000, 'on again counts from then');
+  assert.deepEqual(said, ['yes', 'off', 'yes']);
+  const kept = E.createConsent({ enabled: () => true, now: () => now, onYes: () => {}, onOff: () => {} });
+  kept.live();
+  assert.equal(kept.elapsed(8000), 1000, 'a yes given before this page load counts from the start');
+});
+
+test('what an earlier release queued, on by default, is deleted and never picked up', async () => {
+  const old = JSON.stringify({ t: 0, queue: ['{"event":"app.open"}'], batches: [{ id: 'b', body: '{"event":"app.open"}\n' }] });
+  const raw = fakeStorage({ 'events:isopix:old': old, 'isopix-events': '[]', 'isopix-usage-first': '1', 'isopix-usage-device': '{"id":"abababababab"}', 'isopix-settings': '{}' });
+  const { client, t, sent } = tracker({ storage: E.askedStorage(raw) });
+  t.track('app.open');
+  await client.flush();
+  assert.deepEqual(sent[0].init.body.trim().split('\n').length, 1, 'only this page\'s own record');
+  t.track('app.open');
+  assert.ok([...raw.m.keys()].some((k) => k.startsWith('asked:events:isopix:')), 'its own queue is kept under asked:');
+  E.forgetQueued(raw, false);
+  assert.ok(!raw.m.has('events:isopix:old') && !raw.m.has('isopix-events') && !raw.m.has('isopix-usage-first') && !raw.m.has('isopix-usage-device'), 'the old code too: a yes starts a new one');
+  assert.ok([...raw.m.keys()].some((k) => k.startsWith('asked:events:isopix:')), 'a yes keeps what it queued');
+  E.forgetQueued(raw, true);
+  assert.deepEqual([...raw.m.keys()].filter((k) => !k.endsWith('isopix-share-device')), ['isopix-settings']);
+});
+
+test('initEvents: no client, no code and no first-run mark before a yes', () => {
+  assert.match(eventsJs, /onYes\(\) \{[\s\S]{0,250}client \?\?= startClient\(\);/);
+  assert.equal([...eventsJs.matchAll(/startClient\(\)/g)].length, 2, 'made only at the yes');
+  assert.match(eventsJs, /if \(atOpen\) t\.track\('app\.open', \{\s*first_run: firstRun\(\)/);
+  assert.match(eventsJs, /endpoint: ENDPOINT,/);
 });
 
 test('a UUID without crypto.randomUUID (plain http has none), so the client starts there too', () => {

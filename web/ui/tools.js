@@ -79,7 +79,7 @@ export function openPopover() {
 }
 let popoverOpen = null; // {dialog, at} while the popover shows
 export function closePopover(answer = 'dismissed') {
-  if (popoverOpen) { app.events?.track('dialog.close', { dialog: popoverOpen.dialog, answer, ms: Date.now() - popoverOpen.at }); popoverOpen = null; }
+  if (popoverOpen) { app.events?.track('dialog.close', { dialog: popoverOpen.dialog, answer, ms: app.events.elapsed(popoverOpen.at) }); popoverOpen = null; }
   $('#popover').hidden = true;
   $('#options').setAttribute('aria-expanded', 'false');
 }

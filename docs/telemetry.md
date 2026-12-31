@@ -12,9 +12,9 @@ year); nothing writes new ones.
 ## The path
 
 1. **The app** (`web/events.js`) records events in memory and localStorage
-   during a visit and sends them from https://isopix.app only, only while
-   Settings → **Share play data** is on (the default), and never from automated
-   browsers (`navigator.webdriver`).
+   during a visit and sends them from https://isopix.app only, only after a
+   grown-up said yes to sharing play data ([below](#asking-first)), and never
+   from automated browsers (`navigator.webdriver`).
 2. **The Worker** (`worker/index.js`, the `isopix-app` Worker) writes each
    batch as it came to the R2 bucket `isopix-telemetry` (details below). It
    never reads the IP address.
@@ -26,6 +26,42 @@ year); nothing writes new ones.
    archive on his Mac with the runner's `telemetry.py pull`.
 4. **Cloudflare Web Analytics** counts page views on its own (no cookies). The
    CSP in `web/_headers` allows its beacon.
+
+## Asking first
+
+Off until someone says yes (`web/ui/share.js`; the owner, 2026-12-31, the same
+in every app):
+
+- **The question** comes once per browser, the first time the app opens: after
+  the welcome, or after the lesson the welcome led to. "Yes, share" opens the
+  grown-up sum Feedback uses; only its right answer is a yes. "No thanks", Esc
+  or the back button is a no, for good. A wrong answer or closing the
+  sum decides nothing: back to the question, or to Settings, and a new sum next time. Closed with no answer, the app asks at the next opening.
+- **The switch**, Settings → Share play data: on takes the sum, off takes none.
+- **The answer** is `isopix-share` in localStorage, `yes` or `no`; missing means
+  nobody answered. It is not one of the settings, so no save of them, lesson or
+  backup changes it, and a drawing's move from an old address never carries it.
+  One that cannot be read counts as off for that run, with no question.
+- **Before a yes** the shared client does not exist: no record, no count, no
+  device code, no first-run mark. Nothing from before the yes is sent after it:
+  counts start over, times count from the yes, and that page load sends no
+  `app.open` or `perf.load`. So a session may start without an `app.open`, and
+  `first_run` is true on the first `app.open` recorded in that browser after a
+  yes and false on every later one (`isopix-share-first`), also when sharing is
+  turned off and on. The mark earlier releases kept is ignored and removed.
+- **The device code** (`isopix-share-device`) is made at the first record after
+  a yes and kept from then on, also while sharing is off. The one earlier
+  releases made (`isopix-usage-device`) is deleted at start and never reused.
+- **Turned off,** what waits is deleted in every open tab, before its next
+  record and its next batch.
+- **From before the question** (releases to 1.2.221, on by default): the old
+  switch, `usage` in `isopix-settings`, counts only when off, as a no. What
+  those releases queued (`events:isopix:…`) is deleted at every start; this
+  release keeps its own under `asked:events:isopix:…`. They send to
+  `POST /api/events`, these to `POST /api/events/v2`.
+
+`just look share-ask share-sum share-yes share-no share-first events` checks it
+in a real page.
 
 ## What is never sent
 
@@ -85,17 +121,12 @@ it to flarepress's shared client (`web/events-client.js`, vendored: never
 edit it here; update it with flarepress's `just events-vendor --client web
 --worker worker`, and `test/telemetry.test.mjs` fails on a hand edit). The
 client fills in the columns below, queues in memory and localStorage
-(`events:isopix:<session>`, at most 1000 records), and sends batches of JSON
-lines to `POST /api/events` every 5 minutes and when the page is hidden. The
+(`asked:events:isopix:<session>`, at most 1000 records), and sends batches of JSON
+lines to `POST /api/events/v2` every 5 minutes and when the page is hidden. The
 Worker (`worker/events-worker.js`, vendored) writes each batch as it came to
 the R2 bucket `isopix-telemetry` (binding `EVENTS`, `site/wrangler.toml`)
 under `v1/<day>/<batch>.jsonl`; the telemetry runner's job reads and empties
 it. It sends only from https://isopix.app and never from automated browsers.
-With the switch off nothing is recorded and the queue is emptied. It is one
-switch for the browser: off in one tab stops every open tab, before its next
-record and its next batch, and a lesson's end never turns it back on. When the
-saved settings cannot be read (damaged, or storage blocked) it counts as off;
-with nothing saved, a first visit, it is on.
 
 | Column | Isopix |
 |---|---|

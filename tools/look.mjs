@@ -48,6 +48,14 @@ const GALLERY = `{ ${DRAW} } ${SETTLE} ${q('#drawing-open')} ${q('#file-new')} $
   if (long.scrollWidth > long.clientWidth && getComputedStyle(long).textOverflow !== 'ellipsis') throw new Error('a long name neither fits nor ends in an ellipsis');
   if ([...cards].some((c) => !c.querySelector('img'))) throw new Error('a drawing has no thumbnail');
   for (const n of document.querySelectorAll('#gallery .card-name')) if (n.scrollWidth > n.clientWidth && parseFloat(n.style.fontSize) > 12) throw new Error(n.textContent + ' ends in an ellipsis at ' + n.style.fontSize + ' before shrinking to 12 px');`;
+// The grown-up sum, answered `off` by some amount (0: right).
+const SUM = (off = 0) => `{ const [, a, b] = document.querySelector('#gate-question').textContent.match(/(\\d+) \\+ (\\d+)/), i = document.querySelector('#gate-answer');
+  i.value = String(+a + +b + ${off}); i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('#gate-ok').click(); await new Promise((r) => setTimeout(r, 60)); }`;
+// Settings → Share play data turned on through its sum, then an empty queue.
+const SHARE_ON = `{ const box = document.querySelector('#opt-usage'); document.querySelector('#settings-open').click(); if (box.checked) box.click(); box.click();
+  if (box.checked || !document.querySelector('#feedback-gate').open || localStorage.getItem('isopix-share') === 'yes') throw new Error('the switch went on without the sum');
+  ${SUM()} if (!box.checked || localStorage.getItem('isopix-share') !== 'yes') throw new Error('the right sum did not turn sharing on');
+  document.querySelector('#settings').close(); await new Promise((r) => setTimeout(r, 50)); window.isopix.events.clear(); }`;
 const VIEWS = {
   // A long drawing name: the widest the top bar's Drawing button gets, so the
   // top-bar clearance check in MEASURE sees the worst case at every width.
@@ -61,8 +69,8 @@ const VIEWS = {
   // Usage events (web/events.js): a tool tap is a control.use with its toolbar and the
   // layout showing at this width, the brush popover a dialog, Settings a screen, a
   // setting its from and to, a key shortcut a control in group keys but letters typed in the name
-  // field none; Share play data starts on and turning it off empties the queue.
-  events: { js: `const ev = window.isopix.events; ev.clear();
+  // field none; Share play data is off until the sum is answered, and turning it off empties the queue.
+  events: { js: `const ev = window.isopix.events; ${SHARE_ON}
     const recs = () => ev.queued().records.map((l) => JSON.parse(l));
     ${q('[data-tool="eraser"]')} ${q('#options')} document.querySelector('#popover [data-pick="hexagon"]').click();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true }));
@@ -79,7 +87,6 @@ const VIEWS = {
     for (const w of want) if (!got.some((g) => g.startsWith(w))) throw new Error('no ' + w + ' in ' + JSON.stringify(got));
     // Letters typed in the name field are not shortcuts (their counts would spell part of the name).
     if (got.some((g) => g.startsWith('control.use') && /"group":"keys"/.test(g) && /"control":"(tool-eraser|tool-line|tool-fill)"/.test(g))) throw new Error('typing a name recorded a shortcut: ' + JSON.stringify(got));
-    if (!document.querySelector('#opt-usage').checked) throw new Error('Share play data should start on');
     if (got.some((g) => /"x"|"y"|clientX/.test(g))) throw new Error('a coordinate was recorded');
     // An error: its kind, class and place, never its message (synthetic events, so the console stays clean).
     dispatchEvent(new ErrorEvent('error', { error: new TypeError('secret'), message: 'secret', filename: location.origin + '/app.js', lineno: 7 }));
@@ -88,26 +95,23 @@ const VIEWS = {
     if (errs !== '[{"kind":"error","type":"TypeError","where":"app.js:7","fatal":false},{"kind":"promise","type":"RangeError","where":"unknown:0","fatal":false}]') throw new Error('error events: ' + errs);
     if (recs().some((r, i, a) => r.seq !== a[0].seq + i || r.app !== 'isopix' || r.platform !== 'web' || !r.session || !r.player || !r.screen)) throw new Error('records out of order or missing columns');
     ${q('#settings-open')} document.querySelector('#opt-usage').click();
-    const stored = () => Object.keys(localStorage).filter((k) => k.startsWith('events:isopix:'));
-    if (recs().length || stored().length) throw new Error('switching usage off left ' + recs().length + ' records, ' + stored().length + ' stored');
-    ${q('[data-tool="pencil"]')} if (recs().length) throw new Error('recorded with usage off');
-    document.querySelector('#opt-usage').click(); document.querySelector('#settings').close();
-    // Another tab turns it off: this one, still holding its own settings, stops, and its next save does not turn it back on.
-    const key = 'isopix-settings', saved = () => JSON.parse(localStorage.getItem(key));
-    const elsewhere = (usage) => localStorage.setItem(key, JSON.stringify({ ...saved(), usage }));
-    ${q('[data-tool="eraser"]')} if (!recs().length) throw new Error('nothing recorded with usage back on');
-    elsewhere(false); dispatchEvent(new StorageEvent('storage', { key }));
+    const stored = () => Object.keys(localStorage).filter((k) => k.includes('events:isopix:'));
+    if (recs().length || stored().length) throw new Error('switching sharing off left ' + recs().length + ' records, ' + stored().length + ' stored');
+    ${q('[data-tool="pencil"]')} if (recs().length) throw new Error('recorded with sharing off');
+    document.querySelector('#settings').close(); ${SHARE_ON}
+    // Another tab turns it off: this one stops, and nothing it saves turns it back on.
+    const key = 'isopix-share', saved = () => localStorage.getItem(key), elsewhere = (a) => localStorage.setItem(key, a);
+    ${q('[data-tool="eraser"]')} if (!recs().length) throw new Error('nothing recorded with sharing back on');
+    elsewhere('no'); dispatchEvent(new StorageEvent('storage', { key }));
     if (recs().length || stored().length || document.querySelector('#opt-usage').checked) throw new Error('off in another tab did not stop this one');
-    elsewhere(true); dispatchEvent(new StorageEvent('storage', { key })); ${q('[data-tool="pencil"]')} if (!recs().length) throw new Error('on in another tab did not reach this one');
-    elsewhere(false); ${q('[data-tool="eraser"]')} // asleep: no storage event came
-    if (recs().length || saved().usage !== false) throw new Error('a tab that missed the event recorded, or saved the switch back on');
-    document.querySelector('#opt-usage').click();
+    elsewhere('yes'); dispatchEvent(new StorageEvent('storage', { key })); ${q('[data-tool="pencil"]')} if (!recs().length) throw new Error('on in another tab did not reach this one');
+    elsewhere('no'); ${q('[data-tool="eraser"]')} // asleep: no storage event came
+    if (recs().length || stored().length || saved() !== 'no') throw new Error('a tab that missed the event recorded, or saved the switch back on');
     // Off during a lesson stays off after it.
-    window.isopix.tour.start('basics'); document.querySelector('#opt-usage').click(); window.isopix.tour.stop();
+    ${SHARE_ON} window.isopix.tour.start('basics'); document.querySelector('#opt-usage').click(); window.isopix.tour.stop();
     [...document.querySelectorAll('button')].find((b) => b.textContent === 'Back to my drawing').click(); await new Promise((r) => setTimeout(r, 300));
     if (window.isopix.practice) throw new Error('the lesson did not end');
-    if (window.isopix.settings.usage || saved().usage !== false) throw new Error('the end of a lesson turned usage back on');
-    document.querySelector('#opt-usage').click();` },
+    if (document.querySelector('#opt-usage').checked || saved() !== 'no') throw new Error('the end of a lesson turned sharing back on');` },
   // A real swatch tap on the Eraser switches to the Pencil; on Fill it does not; the auto-shade toggle never does.
   'color-pick': { js: `const pressed = () => document.querySelector('[data-tool][aria-pressed="true"]').dataset.tool;
     ${q('[data-tool="eraser"]')} document.querySelector('#palette .swatch:nth-child(2)').click();
@@ -646,7 +650,7 @@ VIEWS['feedback-gate'] = { js: `${GATE} ${CENTERED('#feedback-gate')}
   answer(+ga + +gb + 1); ${nap}
   if (!gate.open || document.querySelector('#gate-wrong').hidden) throw new Error('a wrong answer did not say so, or closed the check');
   if (document.querySelector('#feedback').open) throw new Error('a wrong answer opened Feedback');` };
-VIEWS.feedback = { js: `const ev = window.isopix.events; ev.clear(); ${GATE} ${ESC('#feedback-gate')}
+VIEWS.feedback = { js: `const ev = window.isopix.events; ${SHARE_ON} ${GATE} ${ESC('#feedback-gate')}
   ${q('#feedback-open')} ${nap} { const [, a, b] = document.querySelector('#gate-question').textContent.match(/(\\d+) \\+ (\\d+)/); answer(+a + +b); } ${nap}
   const box = document.querySelector('#feedback'), text = document.querySelector('#feedback-text'), send = document.querySelector('#feedback-send');
   if (gate.open || !box.open) throw new Error('the right answer did not open Feedback');
@@ -669,6 +673,7 @@ VIEWS.feedback = { js: `const ev = window.isopix.events; ev.clear(); ${GATE} ${E
   const [one, two] = sent, h = one.init.headers;
   if (sent.length !== 2 || one.url !== '/api/feedback' || one.init.body !== said || one.init.credentials !== 'omit' || h['content-type'] !== 'text/plain;charset=UTF-8'
     || h['x-app-version'] !== window.ISOPIX_VERSION || !/^[0-9a-f-]{36}$/.test(h['x-feedback']) || two.init.headers['x-feedback'] !== h['x-feedback']) throw new Error('the requests were ' + JSON.stringify(sent));
+  if (!ev.queued().records.length) throw new Error('nothing was recorded, so this proves nothing');
   if (JSON.stringify(ev.queued()).includes('Zebra')) throw new Error('the feedback text reached a usage event');
   type('The stamps drawer is great. Could the paper be blue?');` };
 // A first visit: a fresh profile (storage cleared, never marked welcomed)
@@ -677,6 +682,42 @@ const SILLY = /^([A-Z])[a-z]+ \1[a-z]+$/;
 VIEWS['welcome-first'] = { fresh: true, js: `if (!document.querySelector('#welcome').open) throw new Error('a first visit did not open the welcome');
   if (!${SILLY}.test(window.isopix.drawingName)) throw new Error('the first drawing has no silly name: ' + window.isopix.drawingName);
   ${TOUR}` };
+// The question about play data (web/ui/share.js): it opens by itself, with nothing recorded,
+// queued or coded before an answer; canceling the sum or missing it is no yes.
+const NOTHING = `{ const ks = Object.keys(localStorage).filter((k) => /events:isopix:|isopix-usage|isopix-share-/.test(k)), n = window.isopix.events.queued().records.length;
+  if (ks.length || n || window.isopix.events.session) throw new Error('before a yes: ' + n + ' records, keys ' + ks); }`;
+const ASKED = `const ask = document.querySelector('#share-ask'), said = () => localStorage.getItem('isopix-share');
+  if (!ask.open || said() !== null) throw new Error('the question did not open, or was answered: ' + said()); ${NOTHING}`;
+VIEWS['share-ask'] = { fresh: true, js: `${ASKED} ${CENTERED('#share-ask')}
+  if (document.activeElement.id !== 'share-title') throw new Error('an answer is preselected: ' + document.activeElement.id);
+  const [no, yes] = ['#share-no', '#share-yes'].map((s) => document.querySelector(s).getBoundingClientRect());
+  if (Math.abs(no.width - yes.width) > 0.5 || Math.abs(no.height - yes.height) > 0.5) throw new Error('the buttons are not the same size');
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', bubbles: true })); if (!ask.open) throw new Error('a key closed the question');
+  const gate = document.querySelector('#feedback-gate');
+  ${q('#share-yes')} ${SUM(1)} if (gate.open || !ask.open || said() !== null) throw new Error('a wrong sum did not go back to the question, or answered');
+  ${q('#share-yes')} ${nap} if (!gate.open || !document.querySelector('#gate-wrong').hidden) throw new Error('Yes did not ask a fresh sum');
+  gate.requestClose(); ${nap} if (!ask.open || said() !== null) throw new Error('canceling the sum answered, or closed the question'); ${NOTHING}
+  document.querySelector('#share-title').focus();` };
+VIEWS['share-sum'] = { fresh: true, js: `${ASKED} ${q('#share-yes')} ${nap} if (!document.querySelector('#feedback-gate').open) throw new Error('Yes did not open the sum');` };
+// Yes, with something drawn before it: what follows is recorded, nothing from before.
+VIEWS['share-yes'] = { fresh: true, js: `{ ${DRAW} } ${ASKED} ${q('#share-yes')} ${SUM()} ${nap}
+  if (ask.open || said() !== 'yes') throw new Error('the right sum did not say yes');
+  const recs = () => { const { records, batches } = window.isopix.events.queued(); return [...batches.flatMap((b) => b.body.trim().split('\\n')), ...records].map((l) => JSON.parse(l)); };
+  if (recs().length) throw new Error('recorded from before the yes: ' + JSON.stringify(recs()));
+  ${q('[data-tool="eraser"]')} dispatchEvent(new PageTransitionEvent('pagehide'));
+  const got = recs(), close = got.find((r) => r.event === 'app.close');
+  if (got[0].event !== 'control.use' || got[0].seq !== 0 || got.some((r) => /^(app.open|perf.load|isopix.strokes)$/.test(r.event)) || !(close.details.shown_ms < 2000)) throw new Error('not only what came after the yes: ' + JSON.stringify(got));` };
+// No, and Esc: off, saved, never asked again; an old release's queue is gone.
+VIEWS['share-no'] = { fresh: true, js: `${ASKED} ${q('#share-no')} ${nap} if (ask.open || said() !== 'no') throw new Error('No thanks did not save a no');
+  ${q('[data-tool="eraser"]')} ${NOTHING}
+  localStorage.removeItem('isopix-share'); ask.showModal(); ask.requestClose(); ${nap} if (said() !== 'no') throw new Error('Esc did not save a no'); ${NOTHING}` };
+// After the welcome, never on top of it; into a lesson, only once the lesson is over.
+VIEWS['share-first'] = { fresh: true, js: `const w = document.querySelector('#welcome'), ask = document.querySelector('#share-ask');
+  if (ask.open) { ask.remove(); throw new Error('the question opened on top of the welcome'); }
+  if (!w.open) throw new Error('no welcome'); ${q('#welcome-tour')} ${nap}
+  if (!window.isopix.tour.active() || ask.open) throw new Error('the question opened over the lesson');
+  window.isopix.tour.stop(); [...document.querySelectorAll('button')].find((b) => b.textContent === 'Back to my drawing').click(); await new Promise((r) => setTimeout(r, 300));
+  if (!ask.open) throw new Error('the question did not follow the lesson'); ${NOTHING}` };
 // Lessons (web/lessons.js, web/tour.js). A stroke on the paper, through the real handlers.
 const STROKE = `const st = document.querySelector('#stage');
   const fp = (type, x, y) => st.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 7, pointerType: 'touch', isPrimary: true, bubbles: true, button: 0, buttons: type === 'pointerup' ? 0 : 1 }));

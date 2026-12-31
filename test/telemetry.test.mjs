@@ -52,6 +52,21 @@ test('the switch says Share play data and links the policy, with no note of its 
   for (const id of ['privacy-link', 'privacy-link-help']) assert.match(html, new RegExp(`<a id="${id}"[^>]* href="https://privacy\\.pdxfixit\\.com/isopix/" target="_blank" rel="noopener">Privacy policy</a>`));
 });
 
+// The words and the rules are the owner's, 2026-12-31, the same in every app.
+test('the question about play data: its exact words, two equal buttons, neither preselected, and a yes only through the sum', () => {
+  const d = html.match(/<dialog id="share-ask"[\s\S]*?<\/dialog>/)[0];
+  assert.match(d, />Grown-ups: share play data\?<\/h2>/);
+  assert.match(d, />Send us how the app is used and what goes wrong, so we can make it better\. It carries a random code, never a name\. You can change this in Settings any time\.<\/p>/);
+  assert.deepEqual([...d.matchAll(/<button (?:type="button" )?class="([^"]*)" id="([^"]*)"[^>]*>([^<]*)</g)].map((m) => m.slice(1)), [['btn wide', 'share-no', 'No thanks'], ['btn wide', 'share-yes', 'Yes, share']]);
+  assert.match(d, /<h2 id="share-title" tabindex="-1" autofocus>/, 'the focus starts on the title');
+  assert.match(d, /href="https:\/\/privacy\.pdxfixit\.com\/isopix\/"[^>]*>Privacy policy<\/a>/);
+  const js = read('../web/ui/share.js');
+  const yeses = [...js.matchAll(/answer\('yes'\)/g)].length;
+  assert.ok(yeses > 0);
+  assert.equal([...js.matchAll(/openGate\([^\n]*\(\) => answer\('yes'\), \{ once: true \}\)/g)].length, yeses, 'every yes goes through the grown-up sum');
+  for (const f of ['../web/app.js', '../web/ui/screens.js', '../web/ui/files.js']) assert.doesNotMatch(read(f), /saveShare/, `${f} saves an answer itself`);
+});
+
 test('the cells bucket names a size, never a count', () => {
   assert.deepEqual([0, 5, 500, 5000, 50000].map(E.cellsBucket), E.CELLS);
 });
@@ -76,8 +91,8 @@ test('every other path goes to the static files', async () => {
   assert.equal(await res.text(), 'ok');
 });
 
-// POST /api/events: the shared route (worker/events-worker.js, vendored from flarepress) into R2.
-const eventsPost = (body, headers = {}, q = '') => new Request(`https://isopix.app/api/events${q}`, {
+// POST /api/events/v2, and /api/events from releases that did not ask first: the shared route (worker/events-worker.js, vendored from flarepress) into R2.
+const eventsPost = (body, headers = {}, q = '', path = E.ENDPOINT) => new Request(`https://isopix.app${path}${q}`, {
   method: 'POST', body, headers: { Origin: ORIGIN, 'Content-Type': 'text/plain;charset=UTF-8', 'User-Agent': 'Mozilla/5.0 Mobile Safari', ...headers },
 });
 const BATCH = '0b9f5c1e-2a4d-4c6e-9f00-123456789abc';
@@ -93,6 +108,9 @@ test('/api/events stores a batch in the EVENTS bucket as it came', async () => {
   assert.equal(res.status, 204);
   assert.match(EVENTS.puts[0].key, new RegExp(`^v1/\\d{4}-\\d{2}-\\d{2}/${BATCH}\\.jsonl$`));
   assert.equal(EVENTS.puts[0].body, line);
+  assert.equal(E.ENDPOINT, '/api/events/v2');
+  assert.equal((await worker.fetch(eventsPost(line, { 'X-Batch': BATCH }, '', '/api/events'), { EVENTS }, null)).status, 204);
+  assert.equal(EVENTS.puts.length, 2, 'releases from before the question, until they have updated');
   // A beacon carries the batch id in the query.
   assert.equal((await worker.fetch(eventsPost(line, {}, `?batch=${BATCH}`), { EVENTS }, null)).status, 204);
 });
@@ -171,7 +189,7 @@ test('docs/telemetry.md gives the send interval the shared client uses', () => {
   const read = (f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
   const ms = Number(read('../web/events-client.js').match(/opts\.interval \?\? (\d+);/)?.[1]);
   assert.ok(ms > 0, 'no default interval found in web/events-client.js');
-  const said = read('../docs/telemetry.md').match(/`POST \/api\/events` every (\d+) (s|minutes?)\s/);
+  const said = read('../docs/telemetry.md').match(/`POST \/api\/events\/v2` every (\d+) (s|minutes?)\s/);
   assert.ok(said, 'docs/telemetry.md does not say how often events are sent');
   assert.equal(Number(said[1]) * (said[2] === 's' ? 1000 : 60000), ms);
 });

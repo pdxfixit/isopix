@@ -221,6 +221,7 @@ export const NOT_TAUGHT = {
   'Save a copy': 'it shows only after Save drawing has a file; Help explains it',
   Help: 'the lessons live in it',
   Feedback: 'it is for grown-ups, behind a sum; Help explains it',
+  'Share play data': 'it is for grown-ups, behind a sum; Help explains it',
   'Change a palette': 'it needs a palette of one\'s own first; Help explains it',
   'Colors button': 'it shows only with Display → Fold the colors on, which lessons turn off; Help explains it',
 };

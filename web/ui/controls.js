@@ -109,7 +109,7 @@ function closeRail(ms) {
   railTimer = setTimeout(() => {
     if (keyboardIn()) return;
     $('#levels').classList.remove('open');
-    if (railAt) { app.events?.track('dialog.close', { dialog: 'levels', answer: 'closed', ms: Date.now() - railAt }); railAt = 0; }
+    if (railAt) { app.events?.track('dialog.close', { dialog: 'levels', answer: 'closed', ms: app.events.elapsed(railAt) }); railAt = 0; }
   }, ms);
 }
 export function chooseNotch(n) {

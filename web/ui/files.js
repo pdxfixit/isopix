@@ -91,7 +91,7 @@ export async function saveFile({ asNew = false } = {}) {
   sayResult(r, 'drawing');
   if (r.cancelled || r.failed) return false;
   fileSaved(r, 'save');
-  if (!app.practice && drawingRun) app.events?.track('content.finish', { kind: 'drawing', ms: Date.now() - drawingRun.at });
+  if (!app.practice && drawingRun) app.events?.track('content.finish', { kind: 'drawing', ms: app.events.elapsed(drawingRun.at) });
   emit('saved', { what: 'drawing' });
   return true;
 }
