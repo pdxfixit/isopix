@@ -197,7 +197,7 @@ Before that:
 
 ## In flight
 
-**Privacy check against the shared text** (2026-12-31): the first check of the code against pdxfixit/privacy's shared blocks and `docs/privacy-policy.md`. The policy here now names strokes, saves, lessons, the palette, and the time, version and per-visit code on each record (wording approved by the owner). Not confirmed in the privacy repo yet: its shared text must first say that Feedback carries a random id per message (wording approved) and that Cloudflare Web Analytics runs on the live page, also with Share play data off (the owner keeps it; wording waits on them).
+**Privacy check against the shared text** (2026-12-31): the code was checked against pdxfixit/privacy's shared blocks and `docs/privacy-policy.md`, and both texts were corrected with the owner's approval: strokes, saves, lessons, the palette, what each record carries, the random id on each Feedback message, and Cloudflare Web Analytics, which runs also with Share play data off. That repo's `apps.json` says which shared text Isopix has confirmed, and at which commit. Not checked: that the telemetry runner's deletions ran on the owner's computer, and Cloudflare's own settings.
 
 **Privacy policy beside the code** (2026-10-27, on `main`): the policy text is `docs/privacy-policy.md` (a copy of pdxfixit/privacy's `src/isopix/policy.md` as of its `updated: 19 October 2026`), and `just policy` runs pdxfixit/privacy's tools/send.sh, which takes it in a throwaway worktree there and lands it. Checked: `test/privacy-policy.test.mjs`; the script's own tests are in the privacy repo. Not tried: a real run into pdxfixit/privacy.
 

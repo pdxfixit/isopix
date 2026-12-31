@@ -16,7 +16,7 @@ url: https://isopix.app/
 - **What went wrong:** the kind of error and where in the app, never its message.
 - **With each record:** the time, the app's version, a random code for that visit, the device's random code, which never changes, and the time zone, as its offset from UTC.
 - **Not sent:** your drawings, their names, anything you type (except Feedback you send: below), your city or region, or your browser's full identifying string. Your drawings stay in your browser.
-- **Cloudflare**, our host, also counts page views, without cookies.
+- **Cloudflare**, our host, also counts page views and measures how fast the page loads, without cookies. Share play data doesn't turn this off.
 
 @include feedback
 
