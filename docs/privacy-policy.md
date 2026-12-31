@@ -10,7 +10,7 @@ url: https://isopix.app/
 
 ## What Isopix sends, and what it keeps
 
-- **Sent to us**, while **Share play data** is on (at the bottom of Settings; on to start with), from isopix.app only and never from automated browsers:
+- **Sent to us**, while **Share play data** is on (at the bottom of Settings; off until someone says yes), from isopix.app only and never from automated browsers:
 - **How Isopix is used:** when it opens, with the window size and display settings; which screens, dialogs, buttons, tools and keys are used, never where on the screen; when a drawing or lesson is started, finished or left; when a drawing is saved, and how; how many strokes you draw, with finger, mouse or pen, and the drawing's rough size; settings changed from and to, including which palette, never the colours you pick; how long a visit lasts; how fast it loads and slow moments.
 - **The kind of device:** screen size, touch or not, installed or not, light or dark, reduced motion, language, and the name of the browser and system (such as Safari on iOS), never their versions.
 - **What went wrong:** the kind of error and where in the app, never its message.
