@@ -126,6 +126,7 @@ Before that:
 
 ## CI gaps closed
 
+- 2026-12-31: the first pull request went red because `test/names.test.mjs` read the merge commit GitHub makes for the run, which carries the account's display name. It reads that commit's two parents instead, so every real commit is still checked.
 - 2026-12-31: a usage event could be added without anyone reading the privacy policy (`isopix.strokes` and `isopix.save` are in no line of it). `test/privacy-policy.test.mjs` pins a digest of the events and their keys, and fails with what to do when they change.
 - 2026-12-31: `just ci-wait` read runs with `gh run list`, which a cloud session refuses, so it waited an hour for nothing there (and 40 daily live checks on one commit had pushed the test run off that list everywhere), and the documented setup line named a folder such a session may not have. It reads with `gh api` now, and `just doctor` asks the same way; `tools/test_ci_wait.py` runs it against a `gh` that refuses everything but `gh api`, and `test/toolchain.test.mjs` fails on a setup line with an absolute path or one that differs between `tools/cloud_setup.sh` and `docs/environment.md`.
 - 2026-10-27: nothing kept the justfile's menu or the tools folder described. `test/justfile.test.mjs` fails on a recipe with no `#` doc comment directly above it and on a file in `tools/` that no doc names. `just prove` (from noodlepads) now also runs the test with your change, so a test broken on its own no longer looks proven, restores your files on a kill, and runs a `tools/test_*.py` under unittest.

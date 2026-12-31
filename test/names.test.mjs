@@ -16,6 +16,16 @@ export function commitProblems(log) {
   return bad;
 }
 
+// On a pull request, GitHub checks out a merge commit it made itself, under the account's display name, that never
+// reaches main: read both its parents instead, so every real commit is still checked. Pure.
+export const logRevs = (env) => (/^refs\/pull\/\d+\/merge$/.test(env.GITHUB_REF || '') ? ['HEAD^1', 'HEAD^2'] : ['HEAD']);
+
+test("a pull request's own merge commit is left out, its commits are not", () => {
+  assert.deepEqual(logRevs({ GITHUB_REF: 'refs/pull/1/merge' }), ['HEAD^1', 'HEAD^2']);
+  assert.deepEqual(logRevs({ GITHUB_REF: 'refs/heads/main' }), ['HEAD']);
+  assert.deepEqual(logRevs({}), ['HEAD']);
+});
+
 test('commitProblems finds a stranger author', () => {
   const rec = (an) => ['abcdef1234', an].join('\0') + '\x1e';
   assert.deepEqual(commitProblems(rec('PDXfixIT')), []);
@@ -25,6 +35,6 @@ test('commitProblems finds a stranger author', () => {
 test('every commit is authored by PDXfixIT', () => {
   const root = new URL('..', import.meta.url);
   let log;
-  try { log = execFileSync('git', ['log', `--format=${LOG_FORMAT}`], { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch { return; } // no commits yet
+  try { log = execFileSync('git', ['log', `--format=${LOG_FORMAT}`, ...logRevs(process.env)], { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch { return; } // no commits yet
   assert.deepEqual(commitProblems(log), []);
 });
