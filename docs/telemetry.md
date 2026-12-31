@@ -112,7 +112,7 @@ with nothing saved, a first visit, it is on.
 |---|---|---|
 | `app.open` | page load | viewport, density, font scale, dark, reduced motion, language, main input, installed, first run, `os` (`iOS`, `Android`, `ChromeOS`, `Windows`, `macOS`, `Linux`, `Other`) and `browser` (`edge`, `samsung`, `opera`, `firefox`, `chrome`, `safari`, `other`): names only, by Noodle Pads' rules (`web/agent.js`), never a version |
 | `app.foreground`, `app.background`, `app.close` | `visibilitychange`, `pagehide` | time away or shown |
-| `screen.view` | a sheet opens or the last one closes (watching each `<dialog>`'s `open`) | `from` |
+| `screen.view` | a sheet opens or the last one closes (watching each `<dialog>`'s `open`) | `from`, `to` (the screen now shown, the same name as `screen`) |
 | `dialog.open`, `dialog.close` | the welcome card, the brush popover (`brush`, `line`, `marquee`), the grid rail on phones (`levels`) | `answer` (`picked`, `dismissed`, `closed`, the card's return value), `ms` |
 | `control.use` | the one document click listener in `events.js`; keyboard shortcuts (`group: keys`) | `control` (id, `tool-…`, `pick-…`, `swatch`), `group` (`topleft`, `topright`, `levels`, `zoom`, `palette`, `tools`, `selbar`, `popover`, a sheet …), `layout` (`levels`: `rail` or `top`; `palette` and `tools`: `stacked` or `row`; `zoom`: `track` or `buttons`; else `narrow` or `wide`), `vw`, `vh`, `input` (`touch`, `mouse`, `pen`, `key`). **No coordinates.** |
 | `setting.change` | `set(k, v)` in `app.js` | `key`, `from`, `to`; a slider's run folds into one record; colors and the symmetry center are never recorded; a lesson's own picks are not counted |

@@ -117,10 +117,10 @@ test('it sends only from the live site, never from a test browser', () => {
   assert.equal(E.sendsFrom({ hostname: 'localhost', webdriver: false }), false);
 });
 
-test('screen.view says where the person came from', () => {
+test('screen.view says where the person came from and the screen now shown', () => {
   const { t, records } = tracker();
   t.view('settings'); t.view('settings'); t.view('draw');
-  assert.deepEqual(records().map((r) => [r.event, r.screen, r.details.from]), [['screen.view', 'settings', 'draw'], ['screen.view', 'draw', 'settings']]);
+  assert.deepEqual(records().map((r) => [r.event, r.screen, r.details]), [['screen.view', 'settings', { from: 'draw', to: 'settings' }], ['screen.view', 'draw', { from: 'settings', to: 'draw' }]]);
 });
 
 test('setting.change carries from and to; a slider\'s run is one record, a switch flipped twice is two; colors are never recorded', () => {

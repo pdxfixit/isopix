@@ -74,7 +74,7 @@ const VIEWS = {
     const got = recs().map((r) => r.event + ' ' + JSON.stringify(r.details));
     const row = getComputedStyle(document.querySelector('.bottom')).flexDirection === 'row' ? 'row' : 'stacked';
     const want = ['control.use {"control":"tool-eraser","group":"tools","layout":"' + row + '"', 'dialog.open {"dialog":"brush"}', 'dialog.close {"dialog":"brush","answer":"picked"',
-      'screen.view {"from":"draw"}', 'setting.change {"key":"gray","from":false,"to":true}', 'screen.view {"from":"settings"}'];
+      'screen.view {"from":"draw","to":"settings"}', 'setting.change {"key":"gray","from":false,"to":true}', 'screen.view {"from":"settings","to":"draw"}'];
     want.push('control.use {"control":"gutters","group":"keys"');
     for (const w of want) if (!got.some((g) => g.startsWith(w))) throw new Error('no ' + w + ' in ' + JSON.stringify(got));
     // Letters typed in the name field are not shortcuts (their counts would spell part of the name).
