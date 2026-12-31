@@ -21,7 +21,7 @@ A cloud clone can be shallow. `just version` and the stamp checks count commits,
 5. **`just test`**, judged by its exit code.
 6. **Look at it** if a person would see it: `just look <view>` (`just look --help` lists them; add a view for a new screen), then read the screenshots. A style attribute or a read of `.innerHTML` in `web/` is blocked by the CSP and caught by `test/headers.test.mjs`.
 7. **`just version`**, and commit `web/version.js` with the change. It counts the commit about to be made, so run it before `git commit`, never with your commit already in `HEAD`.
-8. **Docs in the same commit:** `docs/state.md` if what is live or in flight changed; `web/help.js` for a control; `docs/decisions.md` for a rule the owner decided; the privacy policy (`docs/privacy-policy.md`, bump `updated:`) for anything collected or shown.
+8. **Docs in the same commit:** `docs/state.md` if what is live or in flight changed; `web/help.js` for a control; `docs/decisions.md` for a rule the owner decided; for anything collected, stored, sent or shared, the privacy policy goes first, in its own commit ([AGENTS.md](../AGENTS.md), "Privacy").
 9. **Commit by explicit path** (`git add <files>`, never `-A`): other agents work in this repo. `<type>: <summary>`, a bullet body, the `Co-Authored-By` trailer.
 10. **Land it:** `just land` from your worktree, then `just ci-wait` for green CI. A red run after the upload means the new version is already live: fix forward.
 

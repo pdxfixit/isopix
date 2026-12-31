@@ -34,6 +34,10 @@ This file is the contract: how to start, how to verify and ship, and the rules f
 - **Every bug fixed adds a test that fails without the fix** (`just prove`).
 - **Every session closes one CI gap:** a check that would have caught a past mistake. Record it in `docs/state.md` under "CI gaps closed".
 
+### Privacy
+
+When a change alters what Isopix collects, stores, sends or shares, how long it is kept, a data default or switch, a permission, a third-party service, or how a person deletes data, update docs/privacy-policy.md in the same task, bump `updated:`, get the owner's approval of the wording, and send it to the privacy repo with `just policy` before release. Follow "When an app and its policy must agree" in the [privacy repo's README](https://github.com/pdxfixit/privacy#when-an-app-and-its-policy-must-agree).
+
 ### Working here
 
 Read [docs/agents/working-here.md](docs/agents/working-here.md) before you edit: the engine and model rules, stored formats, touch and accessibility minimums, keys and help, the hook, commits, no personal names, the privacy policy.
