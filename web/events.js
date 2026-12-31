@@ -227,13 +227,6 @@ export function createTracker({ client, enabled, now = Date.now, later = setTime
   };
 }
 
-// The client sends its waiting batches one after another and asks the switch
-// only before the first: this asks before each, so none leaves after it goes off.
-export const whileOn = (enabled, send) => async (...args) => {
-  if (!enabled()) throw new Error('Share play data is off');
-  return send(...args);
-};
-
 // localStorage as the shared client sees it: only entries under ASKED.
 export function askedStorage(s) {
   return {
@@ -398,7 +391,7 @@ export function initEvents({ enabled, keyAction = () => null, now = Date.now, st
       return createEvents({
         app: APP, version: self.ISOPIX_VERSION, player: () => playerId(storage), screen: () => t.screen, enabled,
         maxRecords: MAX_QUEUE, endpoint: ENDPOINT,
-        globals: { uuid: uuidV4, storage: askedStorage(storage), ...(sends ? { fetch: whileOn(enabled, (...a) => fetch(...a)) } : { fetch: undefined, navigator: {} }) },
+        globals: { uuid: uuidV4, storage: askedStorage(storage), ...(sends ? {} : { fetch: undefined, navigator: {} }) },
       });
     } catch {
       return { track: () => false, clear: () => {}, flush: async () => {}, queued: () => ({ records: [], batches: [] }), session: null, form: null };

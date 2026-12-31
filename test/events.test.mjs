@@ -209,21 +209,13 @@ test('the hooks: the click, key and stroke listeners pass on to events, and ever
 });
 
 test('the switch going off between two batches stops the second', async () => {
+  // The shared client asks the switch before each batch: many waiting, switched off while the first is on its way.
   const { state, storage, sent } = tracker();
-  let on = true;
-  const send = E.whileOn(() => on, async () => { sent.push(1); return { status: 204 }; });
-  await send('/api/events', {});
-  on = false;
-  await assert.rejects(send('/api/events', {}));
-  assert.equal(sent.length, 1);
-  assert.match(eventsJs, /fetch: whileOn\(enabled, /, 'initEvents sends through it');
-  // And under the shared client: many batches waiting, switched off while the first is on its way.
-  sent.length = 0;
   const two = createEvents({
     app: E.APP, version: '1', player: 'p', screen: 'draw', enabled: () => state.on, form: 'phone',
     globals: {
       window: {}, document: undefined, navigator: {}, storage, uuid: E.uuidV4, setInterval: () => 0, clearInterval: () => {},
-      fetch: E.whileOn(() => state.on, async () => { sent.push(1); state.on = false; return { status: 204 }; }),
+      fetch: async () => { sent.push(1); state.on = false; return { status: 204 }; },
     },
   });
   for (let i = 0; i < 3; i++) two.track('app.open', { pad: 'x'.repeat(40000) });
