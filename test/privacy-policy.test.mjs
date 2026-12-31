@@ -6,8 +6,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { EVENTS } from '../web/events.js';
 
 const root = new URL('..', import.meta.url).pathname;
 const policy = readFileSync(root + 'docs/privacy-policy.md', 'utf8');
@@ -93,4 +95,11 @@ test('`just policy` runs the privacy repo\'s tools/send.sh; the logic lives ther
   assert.ok(!existsSync(root + 'tools/policy.sh'), 'no copy of the send logic in this repo');
   const justfile = readFileSync(root + 'justfile', 'utf8');
   assert.match(justfile, /^policy \*args:\n(?:.*\n)*?\s+exec bash "\$p\/tools\/send\.sh" isopix docs\/privacy-policy\.md "\$@"$/m);
+});
+
+// Not proof that the policy is right: a stop, so nobody changes what is sent without reading the policy against it.
+test('the usage events are the ones last checked against the policy', () => {
+  const CHECKED = '7812be4a16ee';
+  const now = createHash('sha256').update(JSON.stringify(EVENTS)).digest('hex').slice(0, 12);
+  assert.equal(now, CHECKED, `EVENTS (web/events.js) changed. Check docs/privacy-policy.md against it, follow AGENTS.md "Privacy", then set CHECKED to '${now}'`);
 });
