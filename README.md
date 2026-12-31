@@ -118,7 +118,7 @@ first when something drawn is not in a file. Open
 checks the file's shape and refuses one that breaks the grid's rules. The
 drawing never leaves the device.
 
-**Usage events** (on by default; Settings → Share play data, at the bottom): which
+**Usage events** (off until a grown-up says yes, asked once; Settings → Share play data, at the bottom): which
 buttons, tools, keys and settings were used, how long a sitting lasted and the
 kind of device, sent to the site's own Worker with one random device code that
 never changes. Never the drawing, names, anything typed or the IP address.
@@ -138,7 +138,7 @@ don't put names or contact details in it: nobody can write back.
 |---|---|
 | `web/` | The site, and nothing else is served. `index.html`, `styles.css`, `app.js` (state, rendering, wiring) and `ui/` (controls, tools, input, sheets, files, the live stamp), `render.js` (Canvas 2D), `storage.js`, `gallery.js` (the list of drawings, pure), `stampbook.js` (starter and own stamps, pure), `palettes.js` (preset and own palettes, pure) and `stamps.js` (the starter art, packed by `stamppack.js`, made by `tools/make_stamps.mjs`), `autosave.js` (autosave copies, pure), `events.js` (usage events, the shared standard) on `events-client.js` (vendored from flarepress), `feedback.js` (Feedback's grown-up check and request, pure; its dialogs are `ui/feedback.js`), `glyphs.js`, `welcome.js` (the first-visit card), `lessons.js` (the lessons' steps, pure) and `tour.js` (the lesson bubble), `loading.js` (the loading screen), `sillynames.js`, `sw.js`, `version.js`, `manifest.webmanifest`, `_headers`, `icons/`. |
 | `web/engine/` | Pure logic, no DOM: `lattice.js` (coordinates, hierarchy, lines), `model.js` (cells, undo log), `brushes.js`, `symmetry.js`, `fill.js`, `stampart.js` (the starter stamps the app draws itself: flat pictures, planes, the block font, turning by depth), `stampmodels.js` (the box stamps as 3D models, for Spin), `density.js` (selection, density change, stamps), `svg.js`, `project.js`, `pngproject.js` (the project inside a PNG), `view.js`, `color.js`, `gesture.js` (drawing or moving the view). |
-| `worker/` | The isopix.app Worker: `index.js` (`POST /api/events` into R2, and `POST /api/feedback` into the shared feedback bucket, both through `events-worker.js`, vendored from flarepress; everything else to the static files) and `schema.sql` (no tables: the retired visit table's drop). |
+| `worker/` | The isopix.app Worker: `index.js` (`POST /api/events/v2` into R2, and `POST /api/feedback` into the shared feedback bucket, both through `events-worker.js`, vendored from flarepress; everything else to the static files) and `schema.sql` (no tables: the retired visit table's drop). |
 | `test/` | `node --test` suites for the engine. |
 | `tools/` | `serve.py`, `look.mjs` + `chrome.mjs` (headless width check), `export_check.mjs`, `bump_version.py` (semver: PATCH is the commit count), `make_icons.mjs`, `deploy.sh`, `doctor.sh` (`just doctor`), `ci_wait.sh` (`just ci-wait`), `install_check.mjs` and `move_check.mjs` (`just install-check`, `just move-check`), `stampsheet.mjs` (the stamp art sheets), `archive_agent.sh` (`just archive-agent`). |
 | `docs/` | `state.md`, `decisions.md`, `questions.md`, `design-brief.md`, `deploy-cloudflare.md`, `environment.md`, `justfile-style.md`, `privacy-policy.md` (the public policy's text). |

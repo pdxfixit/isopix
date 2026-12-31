@@ -8,6 +8,7 @@ import { gateQuestion, gateRight, canSend, tooLong, createSender } from '../feed
 import { uuidV4 } from '../events.js';
 
 let question = null;
+let onRight = null, gateOpener = null; // what the right answer does, and the control that asked
 let sending = false;
 const sender = createSender({
   fetch: (...a) => fetch(...a),
@@ -16,9 +17,13 @@ const sender = createSender({
 });
 
 // Back to the button that opened it, whichever way the dialog closed.
-const backToOpener = () => { const b = $('#feedback-open'); if (b && document.contains(b) && !$('#feedback').open && !$('#feedback-gate').open) b.focus({ preventScroll: true }); };
+const backTo = (b) => { if (b && document.contains(b) && !$('#feedback').open && !$('#feedback-gate').open) b.focus({ preventScroll: true }); };
 
-export function openGate() {
+// The grown-up check, for Feedback and for sharing play data (share.js): a new
+// sum each time; `right` runs only on its answer.
+export function openGate(opener, right) {
+  gateOpener = opener;
+  onRight = right;
   question = gateQuestion();
   $('#gate-question').textContent = question.text;
   $('#gate-answer').value = '';
@@ -36,7 +41,7 @@ function checkGate() {
   }
   question = null;
   $('#feedback-gate').close('ok');
-  openFeedback();
+  onRight();
 }
 
 export function openFeedback() {
@@ -65,7 +70,7 @@ async function send() {
 }
 
 export function wireFeedback() {
-  $('#feedback-open').addEventListener('click', openGate);
+  $('#feedback-open').addEventListener('click', () => openGate($('#feedback-open'), openFeedback));
   $('#gate-ok').addEventListener('click', checkGate);
   // Enter answers (a form's Enter would press its first button, Cancel).
   $('#gate-answer').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); checkGate(); } });
@@ -76,6 +81,6 @@ export function wireFeedback() {
   });
   $('#feedback-send').addEventListener('click', send);
   // Closing the gate without the answer, or the Feedback dialog, gives focus back to the button.
-  $('#feedback-gate').addEventListener('close', () => { if ($('#feedback-gate').returnValue !== 'ok') backToOpener(); });
-  $('#feedback').addEventListener('close', backToOpener);
+  $('#feedback-gate').addEventListener('close', () => { if ($('#feedback-gate').returnValue !== 'ok') backTo(gateOpener); });
+  $('#feedback').addEventListener('close', () => backTo($('#feedback-open')));
 }

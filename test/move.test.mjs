@@ -56,6 +56,7 @@ test('too big for the address: the trace picture goes first, then the history, n
 test('settings: Isopix and Isogrid keys travel, a key already here stays, junk does not', () => {
   const got = keysToCopy({ 'isopix-settings': '{"a":1}', 'isogrid-settings': '{"b":2}', 'isogrid-settings-open': '[]', other: 'x', 'isopix-x': 5 }, (k) => k === 'isopix-settings-open');
   assert.deepEqual(got, [['isopix-settings', '{"a":1}']], 'Isopix wins over Isogrid; the open sections were already here');
+  assert.deepEqual(keysToCopy({ 'isopix-share': 'yes', 'isogrid-share': 'yes' }, () => false), [], 'a link never answers the question about play data');
   assert.deepEqual(keysToCopy({ 'isogrid-settings': 's' }, () => false), [['isopix-settings', 's']]);
   assert.deepEqual(keysToCopy(null, () => false), []);
 });

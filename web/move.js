@@ -44,11 +44,13 @@ export function shrinkings(autosave) {
 
 // The browser's saved settings worth carrying: Isopix's keys, and Isogrid's
 // under their Isopix names. A key the new address already has is kept there.
+// Never the answer about play data: a link is no yes (storage.js SHARE_KEY).
 export function keysToCopy(local, has) {
   const out = new Map();
   for (const [k, v] of Object.entries(isObj(local) ? local : {})) {
     if (typeof v !== 'string' || !/^(isopix|isogrid)-[a-z-]+$/.test(k)) continue;
     const to = k.replace(/^isogrid-/, 'isopix-');
+    if (to === 'isopix-share') continue;
     if (has(to) || (out.has(to) && k.startsWith('isogrid-'))) continue; // Isopix's own wins over Isogrid's
     out.set(to, v);
   }

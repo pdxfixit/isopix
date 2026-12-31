@@ -461,6 +461,10 @@ dialog.small-dialog::backdrop { background: rgba(0, 0, 0, 0.42); }
 .small-dialog h2 { margin: 0; font-size: 22px; }
 .small-dialog input { min-height: 48px; padding: 0 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: var(--ink); font: inherit; font-size: 17px; }
 .small-dialog .row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+/* The question about play data (web/ui/share.js). */
+#share-ask p { margin: 0; line-height: 1.45; }
+#share-ask h2:focus { outline: none; }
+#share-ask .link-btn { align-self: center; }
 /* Feedback (web/ui/feedback.js): the button beside the version, the grown-up check and the box.
    Both dialogs are small-dialogs: centered on every width, never a bottom sheet (owner: "centered, modalish, esc exits"). */
 .small-dialog .gate-wrong { margin: -4px 0 0; color: #c92a2a; font-weight: 600; }

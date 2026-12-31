@@ -102,10 +102,11 @@ export async function connect(wsUrl) {
 // every fresh profile here. Tools that are not about it call this after
 // Page.enable, so each page starts as a returning visitor's; the `welcome`
 // look view opens it on purpose.
-// A page whose address has look=welcome-first is left alone: that view checks
-// a first visit.
+// The question about play data is answered no the same way (web/ui/share.js).
+// A page whose address has look=welcome-first or share-first is left alone:
+// those views check a first visit. Other share- views skip only the welcome.
 export const skipWelcome = (send) => send('Page.addScriptToEvaluateOnNewDocument', { source:
-  "try { if (!/[?&]look=welcome-first/.test(location.search)) { const k = 'isopix-settings', s = JSON.parse(localStorage.getItem(k) || '{}'); s.welcomed = true; localStorage.setItem(k, JSON.stringify(s)); } } catch {}" });
+  "try { if (!/[?&]look=(welcome|share)-first/.test(location.search)) { const k = 'isopix-settings', s = JSON.parse(localStorage.getItem(k) || '{}'); s.welcomed = true; localStorage.setItem(k, JSON.stringify(s)); if (!/[?&]look=share-/.test(location.search) && localStorage.getItem('isopix-share') === null) localStorage.setItem('isopix-share', 'no'); } } catch {}" });
 
 // Runs `expression` in the page (awaiting a promise) and gives its value, or
 // throws the page's error.

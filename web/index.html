@@ -71,6 +71,7 @@
   <link rel="modulepreload" href="ui/screens.js">
   <link rel="modulepreload" href="ui/stamps.js">
   <link rel="modulepreload" href="ui/livestamp.js">
+  <link rel="modulepreload" href="ui/share.js">
   <link rel="modulepreload" href="ui/tools.js">
   <link rel="modulepreload" href="ui/video.js">
   <link rel="modulepreload" href="welcome.js">
@@ -496,6 +497,19 @@
         <button class="btn wide danger" value="delete">Delete</button>
       </div>
       <button type="button" id="delete-save-first" class="link-btn">Save it to a file first</button>
+    </form>
+  </dialog>
+  <!-- The question about play data, once per browser (web/ui/share.js). Its words and its two equal buttons are the owner's,
+       the same in every app; the focus starts on the title, so neither answer is preselected. -->
+  <dialog id="share-ask" class="small-dialog" aria-labelledby="share-title" aria-describedby="share-says">
+    <form method="dialog" class="menu">
+      <h2 id="share-title" tabindex="-1" autofocus>Grown-ups: share play data?</h2>
+      <p id="share-says">Send us how the app is used and what goes wrong, so we can make it better. It carries a random code, never a name. You can change this in Settings any time.</p>
+      <div class="row">
+        <button class="btn wide" id="share-no" value="no">No thanks</button>
+        <button type="button" class="btn wide" id="share-yes">Yes, share</button>
+      </div>
+      <a id="privacy-link-share" class="link-btn" href="https://privacy.pdxfixit.com/isopix/" target="_blank" rel="noopener">Privacy policy</a>
     </form>
   </dialog>
   <!-- Feedback (web/ui/feedback.js): a grown-up check first, then the box. Centered on every width; Esc closes. -->

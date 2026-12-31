@@ -13,6 +13,7 @@ import { updateModeChip, updateSelbar } from './tools.js';
 import { galleryNew, renderGallery, wireGallery } from './gallery.js';
 import { makeVideo, canRecord } from './video.js';
 import { wireFeedback } from './feedback.js';
+import { sharing, wireShare } from './share.js';
 import { openMoved, openProject, openTrace, saveFile, savePicture, saveVector, savesPng, updateFileUI } from './files.js';
 
 // ---------- help ----------
@@ -64,9 +65,10 @@ export function watchDialogs() {
         openedAt.set(d.id, Date.now());
         if (SCREENS.has(d.id)) app.events?.view(d.id); else app.events?.track('dialog.open', { dialog: d.id });
       } else if (!d.open && openedAt.has(d.id)) {
-        const ms = Date.now() - openedAt.get(d.id);
+        const at = openedAt.get(d.id), ms = app.events?.elapsed(at);
         openedAt.delete(d.id);
-        if (!SCREENS.has(d.id)) app.events?.track('dialog.close', { dialog: d.id, answer: d.returnValue || 'closed', ms });
+        // One opened before the yes to share play data (the question itself) is not recorded.
+        if (!SCREENS.has(d.id) && at >= app.events?.began) app.events?.track('dialog.close', { dialog: d.id, answer: d.returnValue || 'closed', ms });
         if (!document.querySelector('dialog[open]')) app.events?.view('draw');
       }
     }).observe(d, { attributes: true, attributeFilter: ['open'] });
@@ -106,7 +108,7 @@ export function syncMenu() {
   $('#opt-gray').checked = s.gray;
   $('#opt-fold-colors').checked = s.foldColors;
   $('#opt-save-png').checked = s.savePng;
-  $('#opt-usage').checked = s.usage;
+  $('#opt-usage').checked = sharing();
   $('#opt-save-png-row').hidden = !store.offersIsopixFile({ ios: store.isIOS() });
   // With the picture setting off it writes an .isopix file; the label stays, the line under it says so.
   $('#file-save-says').textContent = savesPng() ? 'Opens again in Isopix to keep drawing' : 'An .isopix file that opens again in Isopix';
@@ -152,7 +154,7 @@ export function startDrawing(resumed) {
 }
 export function leaveDrawing(why) {
   if (app.practice || !drawingRun) return;
-  if (unsavedToFile(app.file, hasContent())) app.events?.track('content.abandon', { kind: 'drawing', ms: Date.now() - drawingRun.at, why });
+  if (unsavedToFile(app.file, hasContent())) app.events?.track('content.abandon', { kind: 'drawing', ms: app.events.elapsed(drawingRun.at), why });
   drawingRun = null;
 }
 export function wireMenu() {
@@ -179,7 +181,6 @@ export function wireMenu() {
   check('#opt-gray', 'gray', () => { syncMenu(); emit('gray', { on: app.settings.gray }); });
   check('#opt-fold-colors', 'foldColors', () => { openColors(false); syncMenu(); });
   check('#opt-save-png', 'savePng', () => { updateFileUI(); syncMenu(); });
-  check('#opt-usage', 'usage');
   $('#opt-hint-levels').addEventListener('change', (e) => { set('hintLevels', +e.target.value); requestRender(); });
   $('#opt-trace').addEventListener('input', (e) => { set('traceOpacity', +e.target.value); requestRender(); });
   $('#paper-flip').addEventListener('click', flipPaper);
@@ -199,6 +200,7 @@ export function wireMenu() {
     if (lesson) startLesson(lesson.dataset.lesson);
   });
   wireFeedback();
+  wireShare();
   $('#welcome-again').addEventListener('click', () => { $('#settings').close(); app.welcome.open(); });
   $('#sym-center').addEventListener('click', () => { app.pickCenter = true; $('#settings').close(); toast('Tap a grid point for the symmetry center'); });
   $('#trace-open').addEventListener('click', openTrace);

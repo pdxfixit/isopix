@@ -54,10 +54,37 @@ export async function idbDel(key) {
 
 export const SETTINGS_KEY = 'isopix-settings';
 
-// The Share play data switch as saved in this browser: true or false; null
-// when nobody has set it yet (a first visit, or settings from before the
-// switch); undefined when what is saved cannot be read.
-export function savedUsage() {
+// Whether play data may be shared, as answered in this browser (web/ui/share.js):
+// 'yes' or 'no'; null when nobody has answered; undefined when it cannot be
+// read. It is not one of the settings: an old release's tab, saving all of
+// its settings, would drop it, and a lesson gives settings back.
+export const SHARE_KEY = 'isopix-share';
+export function savedShare() {
+  try {
+    const a = localStorage.getItem(SHARE_KEY);
+    return a === null || a === 'yes' || a === 'no' ? a : undefined;
+  } catch { return undefined; }
+}
+export function saveShare(answer) {
+  try {
+    localStorage.setItem(SHARE_KEY, answer);
+    // Tabs still running a release from before the question read this instead.
+    if (answer === 'no' && oldSwitch() !== undefined) localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'), usage: false }));
+  } catch { /* storage blocked */ }
+}
+// The answer as the app opens. Off under the old switch, which was on by
+// default, is a no; on was never a yes. Settings that cannot be read may have
+// held that off: undefined, so off for this run, and no question.
+export function shareAtStart() {
+  const a = savedShare();
+  if (a !== null) return a;
+  const old = oldSwitch();
+  if (old === false) { saveShare('no'); return 'no'; }
+  return old === undefined ? undefined : null;
+}
+// The old switch, `usage` in the settings until 1.2.216: true or false, null
+// when it is not there, undefined when what is saved cannot be read.
+function oldSwitch() {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (raw === null) return null;
@@ -69,12 +96,6 @@ export function savedUsage() {
 }
 
 export function loadSettings(defaults) {
-  const out = readSettings(defaults);
-  // A switch that cannot be read counts as off: it may have been turned off.
-  if ('usage' in defaults && savedUsage() === undefined) out.usage = false;
-  return out;
-}
-function readSettings(defaults) {
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
     const out = { ...defaults };

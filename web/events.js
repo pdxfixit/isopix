@@ -6,9 +6,11 @@
 // `cleanDetails`) and hands the record to the shared client vendored from
 // flarepress (events-client.js), which adds app, platform, form, version,
 // player, session, seq, at, tz and screen, queues it in memory and
-// localStorage, and sends batches to POST /api/events (worker/index.js, R2).
-// With Settings → "Share play data" off, nothing is recorded and
-// the queue is emptied.
+// localStorage, and sends batches to POST /api/events/v2 (worker/index.js, R2).
+// Nothing is recorded, kept or sent, and no code is made, until a grown-up
+// says yes (web/ui/share.js: the question, and Settings → "Share play data").
+// The client starts only then, nothing from before the yes is ever sent, and
+// turning it off empties the queue.
 //
 // It sends only at https://isopix.app and never from automated browsers
 // (`navigator.webdriver`). Anywhere else the client queues but has no way to
@@ -25,14 +27,22 @@ import { createEvents } from './events-client.js';
 
 export const APP = 'isopix';
 export const HOST = 'isopix.app';
-// Kept on the device since the first usage counts (2026-10-15), under their
-// old names: players keep these two values, so the names do not change.
+// Kept on the device since the first usage counts (2026-10-15), under its
+// old name: players keep their code, so the name does not change.
 export const DEVICE_KEY = 'isopix-usage-device';
-export const FIRST_KEY = 'isopix-usage-first';
+// Set when the first app.open is recorded after a yes, and never reset.
+export const FIRST_KEY = 'isopix-share-first';
+export const OLD_FIRST_KEY = 'isopix-usage-first'; // releases to 1.2.216 set it on by default; ignored, removed at start
 export const SEND = true;           // false: queue only (R2 bucket `isopix-telemetry`, binding EVENTS, site/wrangler.toml)
 // Sends from here only: the live site, never a test browser or a preview.
 export const sendsFrom = ({ hostname, webdriver }) => SEND && hostname === HOST && !webdriver;
 export const OLD_QUEUE_KEY = 'isopix-events'; // phase A's own queue (release 1.2.68), removed at start
+// Releases that ask first send here; the ones before them send to /api/events.
+export const ENDPOINT = '/api/events/v2';
+// What waits to be sent is kept under this prefix, so records an earlier
+// release queued (`events:isopix:…`, on by default) are never picked up.
+export const ASKED = 'asked:';
+const QUEUE = `events:${APP}:`;
 export const MAX_QUEUE = 1000;      // records kept on the device, oldest dropped first
 export const MAX_ERRORS = 20;       // per page load
 export const SETTLE_MS = 1000;      // a slider's run of number changes is one setting.change
@@ -222,6 +232,44 @@ export const whileOn = (enabled, send) => async (...args) => {
   return send(...args);
 };
 
+// localStorage as the shared client sees it: only entries under ASKED.
+export function askedStorage(s) {
+  return {
+    get length() { return s.length; },
+    key: (i) => { const k = s.key(i); return k?.startsWith(ASKED) ? k.slice(ASKED.length) : null; },
+    getItem: (k) => s.getItem(ASKED + k),
+    setItem: (k, v) => s.setItem(ASKED + k, v),
+    removeItem: (k) => s.removeItem(ASKED + k),
+  };
+}
+// Deletes what waits to be sent: always what an earlier release queued, and
+// what this one did too when `all`.
+export function forgetQueued(s, all) {
+  try {
+    s.removeItem(OLD_QUEUE_KEY);
+    s.removeItem(OLD_FIRST_KEY);
+    const keys = Array.from({ length: s.length }, (_, i) => s.key(i));
+    for (const k of keys) if (k?.startsWith(QUEUE) || (all && k?.startsWith(ASKED + QUEUE))) s.removeItem(k);
+  } catch { /* blocked */ }
+}
+
+// The switch as the page lives through it. live() asks it before anything is
+// counted or recorded, and runs onYes or onOff when it changed, wherever it was
+// changed (here, or in another tab). elapsed(at) is the time since `at`, never
+// counting time before the yes; began is when the yes came, 0 when it was
+// already given as the page loaded.
+export function createConsent({ enabled, now = Date.now, onYes, onOff }) {
+  let on = false, began = 0, first = true;
+  function live() {
+    const yes = enabled();
+    if (yes && !on) { on = true; began = first ? 0 : now(); onYes(); }
+    else if (!yes && on) { on = false; onOff(); }
+    first = false;
+    return yes;
+  }
+  return { live, elapsed: (at) => { live(); return now() - Math.max(at, began); }, get began() { return began; } };
+}
+
 // What the page shows now, for layoutOf.
 function lookOfPage() {
   const cs = (sel) => { const el = document.querySelector(sel); return el ? getComputedStyle(el) : null; };
@@ -233,19 +281,32 @@ function lookOfPage() {
   };
 }
 
-// Starts recording. `enabled()` is the setting; `keyAction(e)` names a key
-// press (keys.js), or null. Returns the tracker, plus opened() for perf.load
-// once the controls work.
+// Listens, and records while `enabled()`, the person's answer, is yes.
+// `keyAction(e)` names a key press (keys.js), or null. Returns the tracker, plus
+// check() for when the answer changed and opened() for perf.load once the
+// controls work.
 export function initEvents({ enabled, keyAction = () => null, now = Date.now, storage = globalThis.localStorage } = {}) {
   const coarse = matchMedia('(pointer: coarse)').matches;
-  // The first page load on this device.
-  const firstRun = (() => { try { if (storage.getItem(FIRST_KEY) != null) return false; storage.setItem(FIRST_KEY, JSON.stringify(now())); return true; } catch { return false; } })();
-  try { storage.removeItem(OLD_QUEUE_KEY); } catch { /* blocked */ }
-  let t = null; // the tracker, made below once this file's page listeners are in (the client's beacon goes after them)
+  // Whether this is the first app.open recorded on this device; asked only as it is recorded.
+  const firstRun = () => { try { if (storage.getItem(FIRST_KEY) != null) return false; storage.setItem(FIRST_KEY, '1'); return true; } catch { return false; } };
+  forgetQueued(storage, !enabled());
+  let client = null; // the shared client, made at the yes, after this file's page listeners are in (its beacon goes after them)
+  let t = null; // the tracker, made below
   let lastPointer = coarse ? 'touch' : 'mouse';
   let shownAt = now(), hiddenAt = 0, ready = false, closed = false, errors = 0;
   let longN = 0, longMs = 0;
   const strokes = { n: 0, touch: 0, mouse: 0, pen: 0, second: 0 };
+  const consent = createConsent({
+    enabled, now,
+    // Everything counted starts over: nothing from before the yes is in a later record.
+    onYes() {
+      shownAt = now(); hiddenAt = 0; longN = 0; longMs = 0;
+      for (const k in strokes) strokes[k] = 0;
+      client ??= startClient();
+    },
+    onOff() { t.clear(); forgetQueued(storage, true); },
+  });
+  const { live } = consent;
 
   document.addEventListener('pointerdown', (e) => { if (e.pointerType) lastPointer = e.pointerType; }, { capture: true, passive: true });
   // A control used. A click with no pointer (detail 0) came from a key or a screen reader.
@@ -257,6 +318,7 @@ export function initEvents({ enabled, keyAction = () => null, now = Date.now, st
   // A keyboard shortcut (keys.js) is a control too, with no place on screen.
   const shortcut = (action) => t.track('control.use', { control: String(action).replace(/[:+]/g, '-'), group: 'keys', layout: layoutOf('keys', lookOfPage()), vw: innerWidth, vh: innerHeight, input: 'key' });
   const stroke = (e) => {
+    if (!live()) return;
     strokes.n++;
     if (!e.isPrimary) strokes.second++;
     else if (strokes[e.pointerType] !== undefined) strokes[e.pointerType]++;
@@ -287,17 +349,19 @@ export function initEvents({ enabled, keyAction = () => null, now = Date.now, st
     t?.track('error', { kind, where: 'unknown:0', fatal: false });
   });
   try {
-    new PerformanceObserver((l) => { for (const en of l.getEntries()) { longN++; longMs += en.duration; } }).observe({ type: 'longtask', buffered: true });
+    new PerformanceObserver((l) => { if (!live()) return; for (const en of l.getEntries()) { longN++; longMs += en.duration; } }).observe({ type: 'longtask', buffered: true });
   } catch { /* not in this browser */ }
 
   // What a sitting held, said when the page is put away.
   const summaries = (cells) => {
+    if (!live()) return;
     if (longN) { t.track('perf.longtask', { n: longN, ms: Math.round(longMs) }); longN = 0; longMs = 0; }
     if (strokes.n) { t.track('isopix.strokes', { ...strokes, cells }); for (const k in strokes) strokes[k] = 0; }
   };
   let cellsNow = () => null;
   const leaving = []; // what the app says when the page closes (work left unsaved)
   document.addEventListener('visibilitychange', () => {
+    live();
     const at = now();
     if (closed) return t.settle(); // app.close already said how long it was shown
     if (document.visibilityState === 'hidden') {
@@ -311,6 +375,7 @@ export function initEvents({ enabled, keyAction = () => null, now = Date.now, st
     }
   });
   addEventListener('pagehide', () => {
+    live();
     closed = true;
     for (const fn of leaving) { try { fn(); } catch { /* never block the close */ } }
     if (document.visibilityState !== 'hidden') summaries(cellsNow());
@@ -319,26 +384,29 @@ export function initEvents({ enabled, keyAction = () => null, now = Date.now, st
     t.settle();
   });
 
-  // The shared client, after the listeners above, so app.background and
+  // The shared client, made after the listeners above, so app.background and
   // app.close are in the batch its beacon sends. Away from the live site it
   // has no fetch and no beacon: it queues, and sends nothing.
   // crypto.randomUUID exists only on https (and localhost); the client needs
   // one for its session and batch ids, so plain http gets uuidV4. Telemetry
   // never stops the app: a client that will not start is a no-op.
   const sends = sendsFrom({ hostname: location.hostname, webdriver: navigator.webdriver });
-  let client;
-  try {
-    client = createEvents({
-      app: APP, version: self.ISOPIX_VERSION, player: () => playerId(storage), screen: () => t?.screen ?? 'draw', enabled,
-      maxRecords: MAX_QUEUE,
-      globals: { uuid: uuidV4, ...(sends ? { fetch: whileOn(enabled, (...a) => fetch(...a)) } : { fetch: undefined, navigator: {} }) },
-    });
-  } catch {
-    client = { track: () => false, clear: () => {}, flush: async () => {}, queued: () => ({ records: [], batches: [] }), session: null, form: null };
+  function startClient() {
+    try {
+      return createEvents({
+        app: APP, version: self.ISOPIX_VERSION, player: () => playerId(storage), screen: () => t.screen, enabled,
+        maxRecords: MAX_QUEUE, endpoint: ENDPOINT,
+        globals: { uuid: uuidV4, storage: askedStorage(storage), ...(sends ? { fetch: whileOn(enabled, (...a) => fetch(...a)) } : { fetch: undefined, navigator: {} }) },
+      });
+    } catch {
+      return { track: () => false, clear: () => {}, flush: async () => {}, queued: () => ({ records: [], batches: [] }), session: null, form: null };
+    }
   }
-  t = createTracker({ client, enabled, now });
-  t.track('app.open', {
-    first_run: firstRun, vw: innerWidth, vh: innerHeight, density: devicePixelRatio,
+  t = createTracker({ client: { track: (event, details) => live() && client.track(event, details), clear: () => client?.clear() }, enabled, now });
+  // A page load that began before the yes never says app.open or perf.load.
+  const atOpen = live();
+  if (atOpen) t.track('app.open', {
+    first_run: firstRun(), vw: innerWidth, vh: innerHeight, density: devicePixelRatio,
     font_scale: (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16,
     dark: matchMedia('(prefers-color-scheme: dark)').matches,
     reduced_motion: matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -347,11 +415,13 @@ export function initEvents({ enabled, keyAction = () => null, now = Date.now, st
     pwa: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true,
   });
 
-  addEventListener('pageshow', (e) => { if (e.persisted) { closed = false; shownAt = now(); t.track('app.foreground', { away_ms: hiddenAt ? now() - hiddenAt : 0 }); } });
+  addEventListener('pageshow', (e) => { if (e.persisted) { live(); closed = false; shownAt = now(); t.track('app.foreground', { away_ms: hiddenAt ? now() - hiddenAt : 0 }); } });
 
   return {
     track: t.track, view: t.view, setting: t.setting, clear: t.clear,
-    session: client.session, form: client.form, queued: client.queued,
+    get session() { return client?.session ?? null; }, get form() { return client?.form ?? null; },
+    queued: () => client?.queued() ?? { records: [], batches: [] },
+    check: live, elapsed: consent.elapsed, get began() { return consent.began; },
     get screen() { return t.screen; },
     control, shortcut, stroke,
     cells(fn) { cellsNow = fn; },
@@ -360,7 +430,7 @@ export function initEvents({ enabled, keyAction = () => null, now = Date.now, st
     opened() {
       if (ready) return;
       ready = true;
-      t.track('perf.load', { ms: Math.round(performance.now()), cold: !navigator.serviceWorker?.controller });
+      if (atOpen) t.track('perf.load', { ms: Math.round(performance.now()), cold: !navigator.serviceWorker?.controller });
     },
   };
 }
