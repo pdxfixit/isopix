@@ -55,11 +55,18 @@ export function deviceCode(stored, now, rand) {
   return { id: randomHex(12, rand) };
 }
 
-// Where an error happened, never its message (a message can carry a file's text).
-export function errorAt(name, file, line) {
+// An error as the standard keeps it (pdxfixit/telemetry docs/standard.md §4):
+// `kind` is error or promise, `type` the error's class (left out when there is
+// none), `where` the file and line. Never its message (a message can carry a
+// file's text).
+export function errorOf({ promise = false, name, file, line } = {}) {
+  const type = typeof name === 'string' ? name.replace(/[^A-Za-z]/g, '').slice(0, 30) : '';
   const base = String(file || '').split(/[?#]/)[0].split('/').pop().replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 40);
-  const kind = String(name || 'Error').replace(/[^A-Za-z]/g, '').slice(0, 30) || 'Error';
-  return `${kind} ${base || '?'}:${Number.isSafeInteger(line) && line >= 0 ? line : 0}`;
+  return {
+    kind: promise ? 'promise' : 'error',
+    ...(type && { type }),
+    where: `${base || 'unknown'}:${Number.isSafeInteger(line) && line >= 0 ? line : 0}`,
+  };
 }
 
 // The names of the system and the browser (agent.js), never their versions. An
@@ -88,7 +95,7 @@ export const EVENTS = {
   'content.finish': ['kind', 'item', 'ms'],
   'content.abandon': ['kind', 'item', 'ms', 'why'],
   'setting.change': ['key', 'from', 'to'],
-  'error': ['kind', 'where', 'fatal'],
+  'error': ['kind', 'type', 'where', 'fatal'],
   'perf.load': ['ms', 'cold'],
   'perf.longtask': ['n', 'ms'],
   // Isopix's own (named in the report to #151's list).
@@ -285,14 +292,14 @@ export function initEvents({ enabled, keyAction = () => null, now = Date.now, st
   addEventListener('error', (e) => {
     if (errors >= MAX_ERRORS) return;
     errors++;
-    const [kind, where] = errorAt(e.error?.name, e.filename, e.lineno).split(' ');
-    t?.track('error', { kind, where: where.replace(/^\?/, 'unknown'), fatal: !ready });
+    const what = errorOf({ name: e.error?.name, file: e.filename, line: e.lineno });
+    t?.track('error', { ...what, fatal: !ready });
   });
   addEventListener('unhandledrejection', (e) => {
     if (errors >= MAX_ERRORS) return;
     errors++;
-    const [kind] = errorAt(`Unhandled${e.reason?.name || ''}`, '', 0).split(' ');
-    t?.track('error', { kind, where: 'unknown:0', fatal: false });
+    const what = errorOf({ promise: true, name: e.reason?.name });
+    t?.track('error', { ...what, fatal: false });
   });
   try {
     new PerformanceObserver((l) => { for (const en of l.getEntries()) { longN++; longMs += en.duration; } }).observe({ type: 'longtask', buffered: true });

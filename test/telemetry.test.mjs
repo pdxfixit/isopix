@@ -30,10 +30,17 @@ test('the device code is plain random, made once, and never changes', () => {
   assert.deepEqual(E.deviceCode('x', 1000, (a) => a.fill(0x12)), { id: '121212121212' });
 });
 
-test('an error is sent as its kind and place, never its message', () => {
-  assert.equal(E.errorAt('SyntaxError', 'https://isopix.app/engine/project.js?v=2', 88), 'SyntaxError project.js:88');
-  assert.equal(E.errorAt(undefined, '', undefined), 'Error ?:0');
-  assert.equal(E.errorAt('Type"Err<or>', 'a b.js', 3), 'TypeError ab.js:3');
+test('an error is sent as its kind, class and place, never its message', () => {
+  assert.deepEqual(E.errorOf({ name: 'SyntaxError', file: 'https://isopix.app/engine/project.js?v=2', line: 88 }), { kind: 'error', type: 'SyntaxError', where: 'project.js:88' });
+  assert.deepEqual(E.errorOf({ promise: true, name: 'QuotaExceededError' }), { kind: 'promise', type: 'QuotaExceededError', where: 'unknown:0' });
+  // No class (a script from elsewhere, a promise rejected with a string): no type.
+  assert.deepEqual(E.errorOf({}), { kind: 'error', where: 'unknown:0' });
+  assert.deepEqual(E.errorOf({ promise: true }), { kind: 'promise', where: 'unknown:0' });
+  assert.deepEqual(E.errorOf({ name: 'Type"Err<or>', file: 'a b.js', line: 3 }), { kind: 'error', type: 'TypeError', where: 'ab.js:3' });
+  for (const promise of [false, true]) {
+    const d = { ...E.errorOf({ promise, name: 'TypeError', file: 'app.js', line: 9 }), fatal: false };
+    assert.deepEqual(E.cleanDetails('error', d), d, 'every key is listed and passes the filter');
+  }
 });
 
 test('the switch says Share play data and links the policy, with no note of its own', () => {
